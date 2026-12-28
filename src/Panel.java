@@ -13,6 +13,25 @@ import android.widget.*;
 abstract class Panel extends Activity {
     static final int BG=0xff0e121a,CARD=0xff1a202c,CELL=0xff272f3d,LINE=0xff374151,
         WHITE=0xfff4f6fc,MUTED=0xffacbdd2,HOT=0xffffa066,SEA=0xff6ce3c9,RED=0xffff958a;
+    boolean light;
+    int color(int v){
+        if(!light)return v;
+        return switch(v){
+            case BG -> 0xfff2f6fb;
+            case WHITE -> 0xff16263a;
+            case MUTED,0x99acbdd2 -> 0xff516781;
+            case CARD,0xff0d141e,0xff151b26 -> 0xffffffff;
+            case CELL -> 0xffe6eef8;
+            case LINE -> 0xffc7d6e6;
+            case HOT -> 0xff994300;
+            case SEA -> 0xff006556;
+            case RED -> 0xffac2436;
+            case 0xff492e24 -> 0xffffecd5;
+            case 0xff492629,0xff382427 -> 0xffffe7ea;
+            case 0xff173934,0xff142f30,0xff152a2b -> 0xffd9f4ef;
+            default -> v;
+        };
+    }
     final Handler ui=new Handler(Looper.getMainLooper());
     FrameLayout page;
     float scale;
@@ -37,7 +56,7 @@ abstract class Panel extends Activity {
         page.addView(v,lp);
     }
     GradientDrawable shape(int color,int radius,int edge){
-        GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(px(radius));
+        GradientDrawable d=new GradientDrawable();d.setColor(color(color));d.setCornerRadius(px(radius));
         if(edge!=0)d.setStroke(Math.max(1,px(1.35f)),edge);return d;
     }
     void block(int x,int y,int w,int h,int bg,int radius,int stroke){
@@ -45,7 +64,7 @@ abstract class Panel extends Activity {
     }
     TextView label(int x,int y,int w,int h,String str,int size,int color,boolean bold){
         TextView t=new TextView(this);t.setText(str);t.setIncludeFontPadding(false);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_PX,px(size));t.setTextColor(color);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_PX,px(size));t.setTextColor(color(color));
         t.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);if(bold)t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setSingleLine(true);t.setEllipsize(TextUtils.TruncateAt.END);place(t,x,y,w,h);return t;
     }
@@ -61,7 +80,7 @@ abstract class Panel extends Activity {
         if(Integer.valueOf(i).equals(t.getTag()))return;
         int fg=new int[]{WHITE,HOT,BG,RED,SEA}[i],bg=new int[]{CELL,0xff492e24,HOT,0xff492629,0xff173934}[i];
         int edge=i==1?0xffbd6534:i==3?0xff965452:i==4?0xff34746b:i==2?HOT:LINE;
-        t.setTag(i);t.setTextColor(fg);t.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33ffffff),shape(bg,16,edge),null));
+        t.setTag(i);t.setTextColor(color(fg));t.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33ffffff),shape(bg,16,edge),null));
     }
     void enable(TextView t,boolean yes){t.setEnabled(yes);t.setAlpha(yes?1f:.43f);}
     void text(TextView t,String s){if(!TextUtils.equals(t.getText(),s))t.setText(s);}

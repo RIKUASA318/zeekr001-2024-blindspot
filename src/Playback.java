@@ -47,7 +47,7 @@ final class Playback {
         testOverride=on;testSide=s==2?2:1;
         if(closed)return;
         if(auto){
-            if(testOverride){
+            if(lamp!=null&&lamp.reversing){if(box!=null)hide();state=lamp.gearState;}else if(testOverride){
                 if(box==null)display(testSide);
                 else if(side!=testSide)select(testSide);
             }else{
@@ -61,6 +61,7 @@ final class Playback {
             else if(side!=testSide)select(testSide);
         }
     }
+    boolean hasImage(){return video!=null&&video.ready()&&video.error(SystemClock.elapsedRealtime()).isEmpty();}
     String signal(){return testOverride?("测试画面 · "+Policy.SIDE[testSide]):lamp==null?"":lamp.logic.state(SystemClock.elapsedRealtime());}
     private final Runnable tick=new Runnable(){
         public void run(){
@@ -68,14 +69,14 @@ final class Playback {
             try{
                 long now=SystemClock.elapsedRealtime();
                 if(auto){
-                    if(testOverride){
+                    if(lamp!=null&&lamp.reversing){if(box!=null)hide();state=lamp.gearState;}else if(testOverride){
                         if(box==null)display(testSide);
                         else if(side!=testSide)select(testSide);
                     }else{
                         int next=lamp.logic.decision(now);
                         if(next<0){
                             if(missing<0)missing=now;
-                            if(now-missing>=6500){
+                            if(lamp.reversing)missing=now;else if(now-missing>=6500){
                                 fail("L2",lamp.stage+" · "+signal());return;
                             }
                         }else missing=-1;

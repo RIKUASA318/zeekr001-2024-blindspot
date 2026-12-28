@@ -20,6 +20,12 @@ public final class RearActivity extends Activity {
     int stageW,stageH;
     int[] stageInsets={0,0,0,0};
     boolean closing;
+    final Runnable watch=new Runnable(){public void run(){
+        if(closing||video==null)return;
+        String error=video.error(android.os.SystemClock.elapsedRealtime());
+        if(!error.isEmpty()){Toast.makeText(RearActivity.this,error,Toast.LENGTH_SHORT).show();exit(false);return;}
+        ui.postDelayed(this,100);
+    }};
 
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
@@ -48,6 +54,7 @@ public final class RearActivity extends Activity {
                 Hardware.hudEffective(this,false),Hardware.hudEffective(this,true),Hardware.hudBox(this)[5]);
             video.onRearSource=lbl->{if(rearTag!=null)rearTag.setText(lbl+" · 切换");};
             stage.addView(video,0,new FrameLayout.LayoutParams(-1,-1));
+            ui.postDelayed(watch,100);
         }catch(RuntimeException|LinkageError ex){
             Toast.makeText(this,"后视启动失败 · "+Hardware.explain(ex),Toast.LENGTH_SHORT).show();
             exit(false);return;
@@ -117,6 +124,7 @@ public final class RearActivity extends Activity {
     void exit(boolean goHome){
         if(closing)return;
         closing=true;
+        ui.removeCallbacks(watch);
         if(video!=null){video.stop();video=null;}
         if(active==this)active=null;
         DisplayService svc=DisplayService.running;

@@ -4,6 +4,9 @@ import java.util.ArrayDeque;
 /** The sampler supplies atomic pairs off the UI thread. A stale pair always hides the video. */
 final class TurnLogic {
     static final int HOLD=800, TTL=500;
+    private final int hold;
+    TurnLogic(){this(HOLD);}
+    TurnLogic(int ms){hold=Math.min(2000,Math.max(HOLD,ms));}
     private int pending,shown;
     private long lastOn=-1,stamp=-1,blockUntil=-1;
     private boolean armed;
@@ -33,7 +36,7 @@ final class TurnLogic {
         }
         raw=v;
         if(v==3){blockUntil=at+1100;pending=shown=0;}
-        if(v==0){armed=true;pending=0;if(at-lastOn>=HOLD)shown=0;}
+        if(v==0){armed=true;pending=0;if(at-lastOn>=hold)shown=0;}
         if(at<blockUntil){shown=pending=0;why="双闪保护";return;}
         if(!armed){why="请先关灯";return;}
         if(v!=0){
@@ -44,7 +47,7 @@ final class TurnLogic {
     }
     synchronized int decision(long now){
         if(stamp<0||now<stamp||now-stamp>TTL||raw<0)return -1;
-        if(now<blockUntil||!armed||raw==0&&now-lastOn>=HOLD)return 0;
+        if(now<blockUntil||!armed||raw==0&&now-lastOn>=hold)return 0;
         return shown;
     }
     synchronized String state(long now){

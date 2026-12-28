@@ -20,7 +20,7 @@ public class Flow {
         tap("跟随系统");assert a.section==1;
         a.onConfigurationChanged(new android.content.res.Configuration());
         assert a.section==1;
-        tap("HUD");tap("设置");tap("首页");tap("高级面板");
+        int before=DisplayManager.reads;tap("HUD");assert DisplayManager.reads>before;tap("设置");DisplayManager.reads=before;tap("首页");tap("高级面板");
         tap("‹");assert !a.advanced;tap("高级面板");
     }
     static void redraw(){a.ui.removeCallbacks(a.loop);a.loop.run();}
@@ -44,6 +44,12 @@ public class Flow {
     static void light(int code,long ms){Car.code=code;Handler.advance(ms);}
     public static void main(String[] args){
         init();assert a.target==FLOAT;
+        Box splitBox=Hardware.box(a);
+        Hardware.prefs(a).edit().putBoolean("split_pos",true).apply();
+        splitBox.locked=true;Preferences.position(a,splitBox,1);int startX=splitBox.x;
+        Preferences.position(a,splitBox,2);assert splitBox.x>startX && splitBox.locked;
+        Preferences.position(a,splitBox,1);assert splitBox.x==startX;
+        Hardware.prefs(a).edit().putBoolean("split_pos",false).apply();
         // Verify V8 pruned buttons are removed and left-narrow / right-wide cards are applied
         String homeUi=all();
         for(String removed:new String[]{"转向灯诊断","中控预览","试显 15 秒","测试图","扫副屏","返回桌面","应用设置"}){
@@ -99,6 +105,7 @@ public class Flow {
         tap("测试画面：开");off();assert a.trace.get("last").startsWith("F-W2")&&a.trace.get("failure").isEmpty();
         tap("测试画面：关");View.visible=false;Handler.advance(1300);View.visible=true;issue("F-W3");off();
         // Turn-signal linked mode + gestures + lock
+        Car.gear=2;tap("开启打灯联动");light(1,7000);quiet();assert running!=null;Car.gear=4;light(0,500);light(1,320);assert running.side==1;Car.gear=2;light(1,310);quiet();Car.gear=4;light(0,500);running.stop("test");redraw();
         tap("开启打灯联动");quiet();
         light(1,260);assert WindowManager.overlay==1&&Video.current==1&&running.side==1;
         assert (running.lp.flags&WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)==0;

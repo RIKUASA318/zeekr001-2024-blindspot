@@ -8,14 +8,32 @@ final class Lamp implements Runnable {
     private final Context app;
     private final HandlerThread thread=new HandlerThread("001-TurnReader");
     private final Handler work;
-    final TurnLogic logic=new TurnLogic();
+    final TurnLogic logic;
     private Object car,manager;
     private Method read;
     volatile String stage="启动读取";
     private volatile boolean closed;
     Lamp(Context c){
         app=c.getApplicationContext();
+        logic=new TurnLogic(Preferences.DELAYS[Preferences.value(c,"delay",3)]);
         thread.start();work=new Handler(thread.getLooper());work.post(this);
+    }
+    volatile String gearState="未获取挡位，无法确认倒车避让";
+    private Object gears;
+    private Method gearRead;
+    private boolean gearKnown; volatile boolean reversing;
+    private boolean blocked(){
+        if(gears==null)return gearKnown;
+        try{
+            int gear=(Integer)gearRead.invoke(gears,0x11400400,0);
+            if(gear==0){gearState="挡位未知";return gearKnown;}
+            gearKnown=true;
+            gearState=gear==2?"倒车中，已暂停联动":"挡位可读";
+            return gear==2;
+        }catch(Exception e){
+            gearState="挡位读取失败，避让未确认";gears=null;
+            return gearKnown;
+        }
     }
     private void connect()throws Exception{
         stage="android.car.Car";
@@ -23,6 +41,10 @@ final class Lamp implements Runnable {
         stage="Car.createCar";
         car=api.getMethod("createCar",Context.class).invoke(null,app);
         if(car==null)throw new IllegalStateException("车辆服务未连接");
+        try{
+            gears=api.getMethod("getCarManager",String.class).invoke(car,"property");
+            gearRead=gears.getClass().getMethod("getIntProperty",int.class,int.class);
+        }catch(Exception ignored){gears=null;}
         stage="light_zeekr";
         manager=api.getMethod("getCarManager",String.class).invoke(car,"light_zeekr");
         if(manager==null)throw new IllegalStateException("车灯服务不可用");
@@ -41,6 +63,11 @@ final class Lamp implements Runnable {
         try{
             if(read==null)connect();
             long at=SystemClock.elapsedRealtime();
+            reversing=blocked();if(reversing){
+                logic.sample(-1,-1,SystemClock.elapsedRealtime(),gearState);
+                if(!closed)work.postDelayed(this,160);
+                return;
+            }
             int l=get(0x401B),r=get(0x401C);
             long now=SystemClock.elapsedRealtime();
             if(!closed)logic.sample(l,r,now,now-at>TurnLogic.TTL?"读取超时 "+(now-at)+" ms":"");

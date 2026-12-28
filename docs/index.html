@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>001补盲 · 0.3.1 演示</title>
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>001补盲 · 0.4.0 演示</title>
 <style>
 *{box-sizing:border-box}body{margin:0;--bg:#f2f6fb;--card:white;--fg:#16263a;--muted:#516781;--fill:#e6eef8;--accent:#1463cf;background:var(--bg);color:var(--fg);font:26px 'Noto Sans CJK SC',sans-serif}
 body.dark{--bg:#0e121a;--card:#192537;--fg:#f4f6fc;--muted:#acbdd2;--fill:#243247;--accent:#2468c6}
@@ -21,9 +21,25 @@ h2{font-size:34px;margin:0 0 48px}.pair button{height:216px;width:346px;font-siz
 .row{height:105px;font-size:29px}.row span{color:var(--muted);width:300px}
 .hud{background:#111f33;color:white}.screen{width:640px;height:360px;background:#213652;margin:32px auto;border-radius:22px;position:relative}
 .screen div{position:absolute;left:402px;top:114px;width:156px;height:123px;background:#307be0;border:2px solid #8bcaff;border-radius:9px}
+
+nav{margin-right:auto;display:flex;gap:14px}nav button{width:243px}
+.car button{width:30%;margin:0 1%;height:78px}
+.car img{height:420px;cursor:pointer}
+#tools{position:absolute;top:0;left:0;width:1640px;height:900px;padding:42px 64px;background:var(--bg)}
+#tools button{padding:0 32px;height:74px}
+#tools>div{display:flex;gap:18px}
+#tools>div button{flex:1}
+#tools summary{display:block;margin:34px 0;border-radius:32px;background:var(--card);height:602px;padding:20px 40px}
+#tools .r{height:94px;display:flex;align-items:center;gap:16px}
+#tools b{width:306px}#tools .r button{flex:1}
+#tools .r span{color:var(--muted)}
+#tools small{display:block;line-height:1.7}
+.hud button{width:46%;margin:0 2%;height:65px}
+.hud .screen{margin:20px auto;height:300px;width:533px}
+.hud .screen div{top:95px;left:335px;width:130px;height:103px}
 </style>
-<main><header style="justify-content:flex-end;gap:13px"><button>跟随系统</button><button>日间</button><button>夜间</button></header>
-<article></article><div id="note">界面演示　 /　 相机待授权　 /　 悬浮窗待授权</div><footer></footer></main>
+<main><header style="justify-content:flex-end;gap:13px"><nav><button onclick="tools(0)">悬浮窗</button><button onclick="tools(1)">设备检测</button><button onclick="tools(2)">备份与更新</button></nav><button>跟随系统</button><button>日间</button><button>夜间</button></header>
+<article></article><div id="note">界面演示　 /　 相机待授权　 /　 悬浮窗待授权</div><footer></footer><div id="tools" hidden></div></main>
 <script>
 const pages=[
 ['打灯补盲','转向时显示对应侧后方，双闪时隐藏。','中控悬浮　 /　 待机','开启打灯联动','查看影像','设备与权限'],
@@ -34,21 +50,45 @@ let side=0
 function show(i){
 let [title,hint,state,...actions]=pages[i]
 const left=[
-'<aside class="car"><img src="../res/drawable-nodpi/car.png"><p>　2024 款极氪 001　 /　 车辆示意</p></aside>',
+'<aside class="car"><img id="car" onclick="flip()" src="../res/drawable-nodpi/car.png"><button onclick="side=0;show(1)">左后测试</button><button onclick="explain()">全屏后视</button><button onclick="side=1;show(1)">右后测试</button></aside>',
 '<aside><h2>测试方向</h2><div class="pair">'+['选左后','选右后'].map((s,j)=>'<button class="'+(j===side?'on':'')+'" onclick="side='+j+';show(1)">'+s+'</button>').join('')+'</div><p>方向示意　 ·　 开启测试后查看摄像头画面</p></aside>',
-'<aside class="hud">投影位置示意　 /　 16 ∶ 9<div class="screen"><div></div></div></aside>',
-'<aside><h2>权限检查</h2>'+['相机','中控悬浮窗','应用版本'].map((s,j)=>'<div class="row"><b>'+s+'</b><span>'+(j===2?'v0.3.1':'待授权')+'</span></div>').join('')+'</aside>']
+'<aside class="hud">示例　 /　 1024 × 576<div class="screen"><div></div></div><button onclick="project(1)">预览左侧</button><button onclick="project(0)">预览右侧</button></aside>',
+'<aside><h2>权限检查</h2>'+['相机','中控悬浮窗','应用版本'].map((s,j)=>'<div class="row"><b>'+s+'</b><span>'+(j===2?'v0.4.0':'待授权')+'</span></div>').join('')+'</aside>']
 document.querySelector('article').innerHTML=left[i]+'<section><h1>'+title+'</h1><p>'+hint+'</p><p>'+(state||'当前选择　 /　 '+(side?'右后':'左后'))+'</p>'+actions.map(s=>'<button>'+s+'</button>').join('')+'</section>'
 document.querySelector('footer').innerHTML=['首页','影像','HUD','设置','高级面板'].map((s,j)=>'<button class="'+(j===i?'on':'')+'" onclick="'+(j<4?'show('+j+')':'explain()')+'">'+s+'</button>').join('')
-document.querySelectorAll('section button').forEach(b=>b.onclick=()=>b.innerText==='查看影像'?show(1):b.innerText==='设备与权限'?show(3):explain())
+document.querySelectorAll('section button').forEach(b=>b.onclick=()=>b.innerText==='查看影像'?show(1):b.innerText==='设备与权限'?show(3):b.innerText==='投影校准'?tools(3):explain())
 }
 function explain(){document.getElementById('note').innerText='界面演示　 /　 此功能需在 Android 应用内使用'}
+const demo=document.getElementById('tools')
+const cars=['../res/drawable-nodpi/car.png','../res/drawable-nodpi/front.png']
+let view=0,selected=[0,0,0,0,2,0],position=402
+function flip(){document.querySelector('#car').src=cars[view^=1]}
+function project(l){document.querySelector('.screen div').style.left=(l?68:335)+'px'}
+function tools(t){
+ demo.hidden=false
+ const tabs=['悬浮窗','设备检测','备份与更新','投影校准']
+ const sets=[['窗口预设','标准','极简','大屏'],['关灯后收起','0.8 秒','1 秒','1.5 秒','2 秒'],['窗口圆角','标准','直角','大圆角'],['边框颜色','蓝色','薄荷绿','琥珀色','白色'],['边框不透明度','关闭','31%','63%','100%'],['左右独立位置','关闭','开启']]
+ let body=sets.map(([name,...opts],i)=>'<div class="r"><b>'+name+'</b>'+opts.map((label,j)=>'<button class="'+(selected[i]===j?'on':'')+'" onclick="selected['+i+']='+j+';tools(0)">'+label+'</button>').join('')+'</div>').join('')
+ if(t===1)body=['系统构建','摄像头与悬浮窗','灯光信号','挡位状态','当前影像','HUD 副屏'].map(a=>'<div class="r"><b>'+a+'</b><span>网页演示 · 未连接车辆</span></div>').join('')
+ if(t===2)body=['配置文件　 /　 导出与导入','开机提醒　 /　 打开应用时联动','本地 APK　 /　 版本和签名核对','GitHub　 /　 发布页尚未开放'].map(s=>'<div class="r">'+s+'</div>').join('')
+ if(t===3)body='<div class="r"><b>拖动调整投影位置</b><button onclick="tools(3)">恢复推荐位置</button></div><div class="screen" style="background:#13243c;touch-action:none"><div></div></div>'
+ demo.innerHTML='<div><button onclick="demo.hidden=true">‹ 返回</button>'+tabs.map((name,j)=>'<button class="'+(j===t?'on':'')+'" onclick="tools('+j+')">'+name+'</button>').join('')+'</div><summary>'+body+'</summary><small>交互演示　 /　 页面调整仅供预览，不影响车辆或已安装的应用。</small>'
+ if(t===3){
+ const field=demo.querySelector('.screen'),box=field.firstChild
+ field.onpointerdown=e=>field.setPointerCapture(e.pointerId)
+ field.onpointermove=e=>{if(field.hasPointerCapture(e.pointerId)){
+ const r=field.getBoundingClientRect()
+ box.style.left=Math.max(0,Math.min(484,640*(e.clientX-r.left)/r.width-78))+'px'
+ box.style.top=Math.max(0,Math.min(237,360*(e.clientY-r.top)/r.height-61))+'px'
+ }}
+ }
+}
 const media=matchMedia('(prefers-color-scheme: dark)')
 let mode=0
 function theme(i){
  mode=i
  document.body.classList.toggle('dark',i===2||(i===0&&media.matches))
- document.querySelectorAll('header button').forEach((button,j)=>{
+ document.querySelectorAll('header > button').forEach((button,j)=>{
   button.classList.toggle('on',j===i)
   button.onclick=()=>theme(j)
  })

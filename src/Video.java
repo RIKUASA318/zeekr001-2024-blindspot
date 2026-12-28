@@ -255,7 +255,7 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
             if (teslaMode && textures[1] != null) {
                 // Optional dedicated Camera 3 streaming rear view; falls back cleanly to Camera 8 tile 1 on any failure.
                 try {
-                    rearCapture = new Capture(manager, "3", false, reason -> dropRear());
+                    rearCapture = new Capture(manager, Preferences.REAR, false, reason -> dropRear());
                     rearCapture.start(textures[1]);
                 } catch (RuntimeException ignored) { dropRear(); }
             }
@@ -295,13 +295,13 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
             if (pending.getAndSet(false)) {
                 SurfaceTexture t = textures[0];
                 t.updateTexImage();
-                if (timestamp != t.getTimestamp()) { timestamp = t.getTimestamp(); changed = true; }
+                if (t.getTimestamp()>0 && timestamp != t.getTimestamp()) { timestamp = t.getTimestamp(); changed = true; }
                 t.getTransformMatrix(matrix);
             }
             if (teslaMode && textures[1] != null && rearPending.getAndSet(false)) {
                 SurfaceTexture rt = textures[1];
                 rt.updateTexImage();
-                if (rearTimestamp != rt.getTimestamp()) { rearTimestamp = rt.getTimestamp(); rearLastFrame = lastDraw; }
+                if (rt.getTimestamp()>0 && rearTimestamp != rt.getTimestamp()) { rearTimestamp = rt.getTimestamp(); rearLastFrame = lastDraw; }
                 rt.getTransformMatrix(rearMatrix);
             }
             Size size = capture.size;

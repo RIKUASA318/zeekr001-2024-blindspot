@@ -161,7 +161,7 @@ public final class DisplayService extends Service implements Playback.Host {
             p.setOnDismissListener(d->{if(!ended&&panel==p)fail("D3","系统收起了仪表窗口");});
             position(win);p.show();position(win);
         }else if(target==FLOAT){
-            box.updateSource(-1f,side);
+            box.updateSource(-1f,side);Preferences.position(this,box,side);
             root=new FrameLayout(windowContext);roundClip(root);root.setAlpha(1f);
             lp=new WindowManager.LayoutParams(box.width,box.height,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,overlayFlags(),PixelFormat.TRANSLUCENT);
             lp.setTitle("24款001补盲 · 中控");lp.gravity=Gravity.LEFT|Gravity.TOP;
@@ -191,7 +191,7 @@ public final class DisplayService extends Service implements Playback.Host {
         int s=nextSide==2?2:1;
         if(teslaOpen)closeTesla(false);
         if(auto){
-            testOverride=on;
+            testOverride=on;if(root!=null)style();
             if(engine!=null)engine.setTestOverride(on,s);
         }else if(on){
             if(fabOnly){
@@ -465,7 +465,7 @@ public final class DisplayService extends Service implements Playback.Host {
         v.setOutlineProvider(new ViewOutlineProvider(){
             public void getOutline(View view,Outline out){
                 int w=view.getWidth(),h=view.getHeight();
-                if(w>0&&h>0)out.setRoundRect(0,0,w,h,cornerRadius(w,h));
+                if(w>0&&h>0)out.setRoundRect(0,0,w,h,view==root&&target==FLOAT?Preferences.radius(DisplayService.this,w,h):cornerRadius(w,h));
             }
         });
         v.setClipToOutline(true);
@@ -500,7 +500,7 @@ public final class DisplayService extends Service implements Playback.Host {
     }
     @Override public float[] crop(){return target==FLOAT&&box!=null?box.cropFor(side):new float[]{0f,0f,1f,1f};}
     @Override public int radius(){
-        if(target==FLOAT&&box!=null)return cornerRadius(box.width,box.height);
+        if(target==FLOAT&&box!=null)return Preferences.radius(this,box.width,box.height);
         int[] d=Hardware.dash(this);return cornerRadius(d[0],d[1]);
     }
     @Override public void onSourceAspect(float tileAspect){
@@ -521,7 +521,7 @@ public final class DisplayService extends Service implements Playback.Host {
         if(ended)return;
         try{
             if(target==FLOAT&&box!=null){
-                if(save)Hardware.save(this,box);
+                if(save){Hardware.save(this,box);Preferences.remember(this,box,side);}
                 if(root==null)return;
                 lp.width=box.width;lp.height=box.height;lp.x=box.x;lp.y=box.y;lp.flags=overlayFlags();
                 style();root.invalidateOutline();wm.updateViewLayout(root,lp);
@@ -535,7 +535,7 @@ public final class DisplayService extends Service implements Playback.Host {
     }
     @Override public void onConfigurationChanged(Configuration c){
         super.onConfigurationChanged(c);
-        if(!ended&&target==FLOAT&&box!=null){box=Hardware.box(windowContext);sync(false);}
+        if(!ended&&target==FLOAT&&box!=null){box=Hardware.box(windowContext);Preferences.position(this,box,side);sync(false);}
     }
     private TextView chip(String text,int gravity){return chipOn(root,text,gravity);}
     private TextView chipOn(FrameLayout host,String text,int gravity){
@@ -544,8 +544,9 @@ public final class DisplayService extends Service implements Playback.Host {
         host.addView(t,new FrameLayout.LayoutParams(-2,-2,gravity));return t;
     }
     public void labelSide(int n){
-        side=n;
+        int previous=side;side=n;
         boolean resized=target==FLOAT&&box!=null&&box.updateSource(-1f,n);
+        if(previous!=n&&box!=null&&Preferences.split(this,n)){Preferences.position(this,box,n);resized=true;}
         boolean dual=n==0&&target!=DASH;
         if(tagL!=null)tagL.setVisibility(n==1||dual?View.VISIBLE:View.GONE);
         if(tagR!=null)tagR.setVisibility(n==2||dual?View.VISIBLE:View.GONE);
@@ -564,24 +565,32 @@ public final class DisplayService extends Service implements Playback.Host {
         style();
     }
     private void style(){
-        int r=target==FLOAT&&box!=null?cornerRadius(box.width,box.height):28;
+        int r=target==FLOAT&&box!=null?Preferences.radius(this,box.width,box.height):28;
         if(root!=null){
             GradientDrawable bg=new GradientDrawable();
             bg.setColor(0xff0c131c);bg.setCornerRadius(r);
             root.setBackground(bg);
         }
         int unit=target==DASH?48:tagUnit(box.width,box.height,box.sw);
+        if(Preferences.value(this,"style",2)==1)unit=Math.max(30,unit*4/5);
         int vis=box!=null&&box.locked?View.GONE:View.VISIBLE;
         if(lock!=null){lock.setText("固定");lock.setVisibility(vis);}
         if(corner!=null)corner.setVisibility(vis);
         if(close!=null)close.setVisibility(vis);
         if(border!=null){
-            border.setVisibility(vis);
+            border.setVisibility(Preferences.value(this,"style",2)==1?View.GONE:Hardware.prefs(this).contains("opacity")?View.VISIBLE:vis);
             GradientDrawable bd=new GradientDrawable();
             bd.setColor(Color.TRANSPARENT);
             bd.setCornerRadius(r);
-            bd.setStroke(Math.max(2,unit/22),0x886ce3c9);
+            bd.setStroke(Math.max(2,unit/14),Preferences.border(this));
             border.setBackground(bd);
+        }
+        boolean testing=isTestShowing();
+        int tint=testing?0xffffae54:0xff71cbff;
+        for(TextView t:new TextView[]{tagL,tagR,hudTagL,hudTagR})if(t!=null){
+            boolean left=t==tagL||t==hudTagL;
+            t.setText(testing?(left?"测试左":"测试右"):(left?"◀ 左后":"右后 ▶"));
+            t.setTextColor(testing?tint:Color.WHITE);
         }
         int m=Math.max(unit/6,r/3);
         for(TextView t:new TextView[]{tagL,tagR,lock,corner,close})if(t!=null){
@@ -591,7 +600,7 @@ public final class DisplayService extends Service implements Playback.Host {
             t.setTextSize(TypedValue.COMPLEX_UNIT_PX,unit*(t==close?.68f:.40f));
             GradientDrawable g=new GradientDrawable();g.setColor(0xd9121a23);g.setCornerRadius(unit*.34f);
             if(t==lock||t==corner)g.setStroke(Math.max(1,unit/20),0x996ce3c9);
-            else if(t==tagL||t==tagR)g.setStroke(Math.max(2,unit/18),0xcc4ade80);
+            else if(t==tagL||t==tagR)g.setStroke(Math.max(2,unit/18),tint);
             t.setBackground(g);
         }
         styleHud();

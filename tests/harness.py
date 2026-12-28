@@ -30,7 +30,7 @@ stub("android.os.Handler",'''public Handler(Looper l){} public boolean post(Runn
     SystemClock.time=stop;
   }''')
 stub("android.os.Process","public static int myUid(){return 10307;}")
-stub("android.os.Build",'public static String MODEL="JVM unit"; public static class VERSION{public static int SDK_INT=32;public static String RELEASE="12";}')
+stub("android.os.Build",'public static String FINGERPRINT="test",MODEL="JVM unit"; public static class VERSION{public static int SDK_INT=32;public static String RELEASE="12";}')
 stub("android.os.Bundle",'''public int getInt(String k,int d){return d;} public boolean getBoolean(String k){return false;}
   public boolean getBoolean(String k,boolean d){return d;} public void putBoolean(String k,boolean v){}public void putInt(String k,int v){}''')
 make("android.os.IBinder","public interface IBinder{}")
@@ -38,6 +38,7 @@ stub("android.Manifest",'public static class permission{public static String CAM
 stub("android.content.SharedPreferences",'''java.util.Map<String,Object> values=new java.util.HashMap<>();
     public String getString(String k,String d){return (String)values.getOrDefault(k,d);}
     public int getInt(String k,int d){return (int)values.getOrDefault(k,d);}
+    public boolean contains(String k){return values.containsKey(k);}
     public boolean getBoolean(String k,boolean d){return (boolean)values.getOrDefault(k,d);}
     public float getFloat(String k,float d){return (float)values.getOrDefault(k,d);}
     public Editor edit(){return new Editor();}
@@ -101,8 +102,8 @@ stub("android.app.AppOpsManager",'''public static int op=1;public static String 
 stub("android.hardware.camera2.CameraAccessException","public int getReason(){return 1;}"," extends Exception")
 stub("android.hardware.camera2.CameraManager",'public String[] getCameraIdList(){return new String[]{"1","8"};}')
 stub("android.car.Car",'''public static int code=0;public static Car createCar(android.content.Context c){return new Car();}
- public Car getCarManager(String n){assert n.equals("light_zeekr");return this;}
- public int getIntProperty(int p,int area){assert area==0;assert p==0x401B||p==0x401C;return p==0x401B?code&1:code>>1;}
+ public static int gear=4; public Car getCarManager(String n){if(n.equals("property"))return this;assert n.equals("light_zeekr");return this;}
+ public int getIntProperty(int p,int area){assert area==0;if(p==0x11400400)return gear;assert p==0x401B||p==0x401C;return p==0x401B?code&1:code>>1;}
  public void disconnect(){}''')
 stub("android.hardware.display.DisplayManager",'''public static boolean dashboard=true,center=true,hud=false;public static int reads,mainReads;
  public android.view.Display[] getDisplays(){
@@ -279,7 +280,8 @@ stub(app+"Video",'''public static boolean fail,lastTesla;public static int curre
  public void setView(float[] c,int r){crop=c.clone();radius=r;}public void setHudSurface(android.graphics.SurfaceTexture st,int w,int h){}public boolean ready(){return !fail;}public void setSide(int s){lastSide=s;}
  public String error(long t){return fail?"8 号未收到首帧":"";}public String summary(){return fail?"取流中":"首帧 88 ms";}
 '''," extends android.view.View")
-files=[str(f) for f in Path("src").glob("*.java") if f.stem not in ["Capture","Video","Guide"]]
+stub(app+"Studio","")
+files=[str(f) for f in Path("src").glob("*.java") if f.stem not in ["Capture","Video","Guide","Studio","Boot"]]
 files.extend(str(f) for f in (temp/"fakes").rglob("*.java"))
 subprocess.run(["javac","-encoding","UTF-8","-d",str(temp),*files,"tests/Flow.java"],check=True)
 video_src=Path("src/Video.java").read_text(encoding="utf-8")

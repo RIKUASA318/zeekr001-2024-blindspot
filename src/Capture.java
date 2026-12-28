@@ -24,7 +24,7 @@ final class Capture {
     volatile Size size;
     volatile String state="读取相机尺寸";
     private final Runnable timeout;
-    Capture(CameraManager m,Consumer<String> f){this(m,"8",true,f);}
+    Capture(CameraManager m,Consumer<String> f){this(m,Preferences.SURROUND,true,f);}
     Capture(CameraManager m,String cameraId,boolean verticalMode,Consumer<String> f){
         id=cameraId;preferVertical=verticalMode;manager=m;failure=f;
         timeout=()->fail("相机 "+id+" 启动超时 · "+state);

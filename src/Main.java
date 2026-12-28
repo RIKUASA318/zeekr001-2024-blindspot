@@ -78,8 +78,17 @@ public final class Main extends Panel {
         out.putInt("req",requestTarget);out.putBoolean("asking",pendingCamera);out.putBoolean("askingTest",pendingTest);out.putBoolean("askingTesla",pendingTesla);
         super.onSaveInstanceState(out);
     }
+    private boolean firstResume=true;
     @Override protected void onResume(){
         super.onResume();live=true;reload();resumeCamera();
+        if(firstResume){
+            firstResume=false;
+            if(store.getBoolean("launch_link",false)&&target==FLOAT&&camera&&overlay.allowed
+                    &&DisplayService.running==null&&!waiting()&&!pendingCamera
+                    &&Build.FINGERPRINT.equals(store.getString("checked_build",""))){
+                ui.post(()->{if(live&&!busy()&&DisplayService.running==null)toggle();});
+            }
+        }
         if((tab==REPORT||!advanced)&&scale>0)redraw();
         ui.removeCallbacks(loop);ui.post(loop);
     }
@@ -151,13 +160,27 @@ public final class Main extends Panel {
         paint(b,false);
         return b;
     }
+    boolean alternate;
+    private TextView leftTest,rightTest;
+    private int lit=-1;
+    private int previewSide=1;
+    private void sideTest(int s){
+        if(waiting())return;
+        navigate(1);selectTestSide(s);redraw();
+        DisplayService f=DisplayService.running;
+        if(f==null||!f.isTestShowing())toggleTestDisplay();
+    }
     private void illustration(){
         cameraState=overlayState=null;
         if(section==0){
             ImageView car=new ImageView(this);
-            car.setImageResource(getResources().getIdentifier("car","drawable",getPackageName()));
+            car.setImageResource(getResources().getIdentifier(alternate?"front":"car","drawable",getPackageName()));
             place(car,62,204,856,444);
-            label(110,655,780,55,"2024 款极氪 001     /     车辆示意",24,soft,false);
+            lit=-1;leftTest=key(78,610,250,"左后测试",()->sideTest(1));
+            key(360,610,250,"全屏后视",this::openTeslaScreen);
+            rightTest=key(642,610,250,"右后测试",()->sideTest(2));
+            car.setContentDescription("切换车辆视角");
+            car.setOnClickListener(v->{alternate=!alternate;redraw();});
         }else if(section==1){
             block(78,174,816,526,base,34,0);
             label(128,206,700,65,"测试方向",32,ink,true);
@@ -174,17 +197,26 @@ public final class Main extends Panel {
             label(128,565,725,72,"方向示意   ·   开启测试后查看摄像头画面",25,soft,false);
         }else if(section==2){
             block(78,174,816,526,0xff111f33,34,0);
-            label(124,202,710,65,"投影位置示意     /     16 ∶ 9",26,WHITE,true);
-            block(166,284,640,360,0xff213652,22,0);
-            int[] rect=Policy.hudRect(640,360,Hardware.hudBox(this));
-            block(166+rect[0],284+rect[1],rect[2],rect[3],0xff307be0,9,0xff8bcaff);
+            Display screen=Hardware.findDisplay(this,Hardware.hudDisplay(this));
+            Point dim=new Point();if(screen!=null)screen.getRealSize(dim);
+            boolean known=dim.x>0&&dim.y>0;
+            if(!known){dim.x=1024;dim.y=576;}
+            boolean mirror=previewSide==1&&Hardware.hudLeftMirror(this);
+            label(124,202,710,65,(known?dim.x+" × "+dim.y:"未连接 · 示例")+"   /   "+SIDE[previewSide]+(mirror?" · 镜像":""),26,WHITE,true);
+            float fit=Math.min(640f/dim.x,305f/dim.y);
+            int x=486-Math.round(dim.x*fit/2),y=427-Math.round(dim.y*fit/2);
+            block(x,y,Math.round(dim.x*fit),Math.round(dim.y*fit),0xff213652,22,0);
+            int[] rect=Policy.hudRect(dim.x,dim.y,Hardware.hudBox(this),mirror);
+            block(x+Math.round(rect[0]*fit),y+Math.round(rect[1]*fit),Math.round(rect[2]*fit),Math.round(rect[3]*fit),0xff307be0,9,0xff8bcaff);
+            key(130,596,337,"预览左侧",()->{previewSide=1;redraw();});
+            key(500,596,337,"预览右侧",()->{previewSide=2;redraw();});
         }else{
             block(78,174,816,526,base,34,0);
             label(126,214,710,70,"权限检查",36,ink,true);
             String[] rows={"相机","中控悬浮窗","应用版本"};
             for(int i=0;i<3;i++){
                 label(126,321+105*i,364,80,rows[i],29,ink,true);
-                TextView value=label(550,321+105*i,300,80,"v0.3.1",28,soft,false);
+                TextView value=label(550,321+105*i,300,80,"v0.4.0",28,soft,false);
                 if(i==0)cameraState=value;
                 if(i==1)overlayState=value;
             }
@@ -196,9 +228,12 @@ public final class Main extends Panel {
 
     @Override public void onConfigurationChanged(Configuration config){
         super.onConfigurationChanged(config);
-        if(store!=null && store.getInt("theme_mode",0)==0 && !advanced && tab==HOME)redraw();
+        if(store!=null && store.getInt("theme_mode",0)==0)redraw();
     }
 
+    private void studio(int tab){
+        startActivity(new Intent(this,Studio.class).putExtra("tab",tab));
+    }
     private void dashboard(){
         int theme=store.getInt("theme_mode",0);
         boolean night=useNight(theme,getResources().getConfiguration().uiMode);
@@ -208,6 +243,9 @@ public final class Main extends Panel {
         base=night?0xff192537:0xffffffff;
         accent=night?0xff2468c6:0xff1463cf;
         page.setBackgroundColor(night?BG:0xfff2f6fb);
+        key(78,40,238,"悬浮窗",()->studio(0));
+        key(330,40,238,"设备检测",()->studio(1));
+        key(582,40,286,"备份与更新",()->studio(2));
         String[] names={"跟随系统","日间","夜间"};
         for(int i=0;i<names.length;i++){
             int choice=i;
@@ -230,7 +268,7 @@ public final class Main extends Panel {
         action=key(995,406,528,"",actions[section]);
         secondary=key(995,502,528,more[section],others[section]);
         String[] last={"设备与权限","画面调节","投影校准","诊断（停止显示）"};
-        key(995,598,528,last[section],section==3?this::openReport:section==0?()->navigate(3):this::calibration);
+        key(995,598,528,last[section],section==3?this::openReport:section==0?()->navigate(3):section==2?()->studio(3):this::calibration);
         liveNote=label(80,707,1480,65,"",23,soft,false);
         String[] tabs={"首页","影像","HUD","设置"};
         for(int i=0;i<4;i++){
@@ -250,12 +288,12 @@ public final class Main extends Panel {
         switch(section){
             case 1:
                 title=test?"关闭测试画面":"开启测试画面";
-                detail="当前选择   /   "+SIDE[testSide];
+                detail=test?"测试中 · "+SIDE[svc.side==2?2:1]:"当前选择   /   "+SIDE[testSide];
                 break;
             case 2:
                 title=hud?"关闭 HUD 投屏":"开启 HUD 投屏";
                 int id=Hardware.hudDisplay(this);
-                detail=id>0?"已选屏幕   /   #"+id:"未选择投影屏幕";
+                detail=id<=0?"未选择投影屏幕":Hardware.findDisplay(this,id)==null?"副屏未连接 · #"+id:"副屏 #"+id+" · "+(hud?"投屏已启用":"投屏关闭");
                 break;
             case 3:
                 title=camera?"相机已授权":"获取相机权限";
@@ -263,8 +301,22 @@ public final class Main extends Panel {
                 break;
             default:
                 title=active?"停止显示":"开启打灯联动";
-                detail=NAME[target]+"    /    "+(active?"运行中":"待机");
+                Playback p=current();
+                int shown=p!=null&&p.hasImage()?p.side:0;
+                if(lit!=shown){
+                    paint(leftTest,shown==1);paint(rightTest,shown==2);lit=shown;
+                }
+                detail=waiting()?"正在启动":test?"手动测试 · "+SIDE[svc.side==2?2:1]:
+                    svc!=null&&svc.teslaOpen?"全屏后视":p!=null&&p.auto?
+                    (p.hasImage()?"实时画面 · "+SIDE[p.side]:p.signal()):p!=null?"驻车试显":
+                    !trace.get("failure").isEmpty()?"异常 · 查看诊断":!camera||target==FLOAT&&!overlay.allowed?"待授权 · 请检查设置":"待机";
+                if(p!=null&&p.auto&&p.lamp!=null){
+                    if(p.lamp.reversing)detail=p.lamp.gearState;
+                    else if(!test&&!p.hasImage())detail="监听中 · "+detail;
+                }
         }
+        if(svc!=null&&svc.engine!=null&&svc.engine.lamp!=null&&svc.engine.lamp.reversing&&section<2)
+            detail=svc.engine.lamp.gearState;
         text(mode,detail);
         text(action,waiting()?"正在启动":title);
         int fill=section==0&&active?0xffb43b40:accent;
@@ -280,12 +332,18 @@ public final class Main extends Panel {
         String failure=trace.get("failure");
         String note=!failure.isEmpty()&&!active?failure:!info.isEmpty()?info:
             (camera?"相机已授权":"相机待授权")+"     /     "+(overlay.allowed?"悬浮窗已授权":"悬浮窗待授权");
+        if(svc!=null&&svc.engine!=null&&svc.engine.lamp!=null)
+            note=svc.engine.lamp.gearState+"   /   "+note;
+        String checked=store.getString("checked_build","");
+        if(!active&&!checked.isEmpty()&&!checked.equals(Build.FINGERPRINT))
+            note="系统版本变化，已暂停自动联动。请先进入设备检测复核。";
         text(liveNote,note);
     }
 
     void redraw(){
         if(scale<=0||isDestroyed()||isFinishing())return;
-        page.removeAllViews();page.setBackgroundColor(BG);
+        light=(advanced||tab==REPORT)&&!useNight(store.getInt("theme_mode",0),getResources().getConfiguration().uiMode);
+        page.removeAllViews();page.setBackgroundColor(color(BG));
         summary=null;quick=null;panelInfo=null;hudSwitch=null;hudPick=null;hudLeftBtn=null;fabSwitch=null;teslaBtn=null;
         saveDefBtn=null;restoreDefBtn=null;resetInitBtn=null;
         hudTagDec=null;hudTagVal=null;hudTagInc=null;hudTagReset=null;hudFitBtn=null;
@@ -763,7 +821,7 @@ public final class Main extends Panel {
         boolean testOn=runSvc!=null&&runSvc.isTestShowing();
         boolean testStand=runSvc!=null&&runSvc.testMode;
         text(screenState,wait?"正在启动":teslaOn?"●  全屏后视":testStand?"●  测试中":play!=null?(runSvc!=null&&runSvc.testOverride?"●  联动(测试)":"●  联动中"):fabStandby?"●  圆球待命":problem?"查看诊断":blocked?"悬浮未授权":!camera?"相机待授权":"准备就绪");
-        screenState.setTextColor(problem?RED:!busy&&(blocked||!camera)?HOT:SEA);
+        screenState.setTextColor(color(problem?RED:!busy&&(blocked||!camera)?HOT:SEA));
         text(activeRule,teslaOn?"全屏流媒体后视  /  下方双侧补盲":play!=null?play.signal():"左灯看左后  /  右灯看右后\n双闪自动隐藏");
         if(target==DASH){
             text(summary,dash[0]+" × "+dash[1]+" px   /   放大 "+dash[4]+"%");
@@ -787,7 +845,7 @@ public final class Main extends Panel {
                     blocked?"未检测到中控悬浮授权\n可点上方「悬浮权限」核对":
                     box().locked?"已固定在屏幕（圆角 · 100% 不透明 · 隐藏按钮防误触）\n只显示打灯侧画面，点下方「解锁调整」可修改":
                     "单指移位 · 拖四边裁剪 · 四角/双指等比缩放\n双击切换小中大 · 长按恢复自适应 · 点「固定」锁定";
-                text(summary,s);summary.setTextColor(problem?RED:MUTED);
+                text(summary,s);summary.setTextColor(color(problem?RED:MUTED));
             }
             text(details,box().summary()+"\n◀ 左后在左上角，右后 ▶ 在右上角 · 100% 不透明");
             text(size,box().measure());
@@ -864,7 +922,7 @@ public final class Main extends Panel {
           play!=null?NAME[target]+"   /   "+play.state+"    ·    打开诊断将结束本次显示":wait?"正在启动":
           problem?failure:!info.isEmpty()?info:blocked?("中控悬浮未授权   ·   "+overlay.report()):target==DASH?"仅在仪表显示   ·   无需中控悬浮权限":
           "仅在中控悬浮   ·   "+(box().locked?"已固定在屏幕（100% 不透明防误触）":"可直接拖动缩放，点固定锁定位置");
-        text(status,msg);status.setTextColor(problem?RED:blocked&&!busy?HOT:SEA);
+        text(status,msg);status.setTextColor(color(problem?RED:blocked&&!busy?HOT:SEA));
         text(primary,teslaOn?"关闭全屏":testStand?"停止测试":play!=null?"停止联动":wait?"正在启动":!camera?"获取相机权限":"开启打灯联动");
         tone(primary,active?3:2);enable(primary,!wait);
         text(lock,target==DASH?"选择仪表屏":box().locked?"解锁调整":"锁定位置");
@@ -1040,7 +1098,7 @@ public final class Main extends Panel {
         lines(304,y,1260,62,value,23,fg,2);
     }
     private void makeReport(){
-        title(NAME[target]+"诊断","24款001补盲   /   v0.3.1   ·   "+Trace.now());
+        title(NAME[target]+"诊断","24款001补盲   /   v0.4.0   ·   "+Trace.now());
         label(620,29,454,64,"已定格   ·   请驻车拍下整屏",27,SEA,true);
         button(1094,23,286,74,"详细记录",26,this::moreReport);
         tone(button(1396,23,198,74,"返回",27,this::back),2);
