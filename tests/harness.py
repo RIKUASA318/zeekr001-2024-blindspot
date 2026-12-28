@@ -74,6 +74,7 @@ stub("android.content.Context",'''public static boolean camera=true;public stati
     static java.util.Map<String,SharedPreferences> map=new java.util.HashMap<>();
     public SharedPreferences getSharedPreferences(String k,int m){return map.computeIfAbsent(k,s->new SharedPreferences());}
     public int checkSelfPermission(String s){return s.equals(android.Manifest.permission.CAMERA)&&camera?0:-1;}
+    public static class Resources {public int getIdentifier(String a,String b,String c){return 1;}} public Resources getResources(){return new Resources();}
     public String getPackageName(){return "com.zeekr.mirror.sidepanel.hud";}
     public Context getApplicationContext(){return this;}
     public Context createDisplayContext(android.view.Display d){assert d.getDisplayId()==0||d.getDisplayId()==2;Context c=new Context();c.boundDisplayId=d.getDisplayId();return c;}

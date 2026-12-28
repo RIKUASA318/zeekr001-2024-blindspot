@@ -1,39 +1,49 @@
-<!doctype html><html lang="zh"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>001补盲 · 页面演示</title>
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>001补盲 · 0.2.0 演示</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0e121a;color:#f4f6fc;font:26px 'Noto Sans CJK SC',sans-serif}main{width:1640px;padding:44px 70px}header,nav,footer,article{display:flex;align-items:center;justify-content:space-between}strong{color:#6ce3c9;font-size:46px}small,p,footer{color:#acbdd2}nav{gap:20px}button{font:600 27px inherit;font-family:inherit;font-size:27px;font-weight:bold;background:#272f3d;color:inherit;border:1px solid #374151;border-radius:16px;height:80px;cursor:pointer}nav button{width:173px}button:hover{border-color:#6ce3c9}.on,section button:first-of-type{background:#173934;color:#6ce3c9;border-color:#34746b}article{margin:40px 0}svg{background:#1a202c;border-radius:36px;border:1px solid #374151}section{width:540px;margin-right:10px}h1{font-size:50px;margin:0}p{height:82px;margin:24px 0}aside{color:#6ce3c9;font-size:23px;margin:0 0 40px}section button{width:100%;margin:8px 0;height:86px}footer button{width:290px}
-</style><main><header><strong>001补盲</strong><nav></nav><small>001　 /　 驻车研究版</small></header>
-<article><svg width="892" height="590" viewBox="0 0 892 590" xmlns="http://www.w3.org/2000/svg">
-<path d="M306 173h280M276 241h340M246 309h400M216 377h460M186 445h520" stroke="#374151" stroke-width="2"/>
-<rect x="358" y="69" width="176" height="376" rx="65" fill="#101620"/>
-<rect x="341" y="178" width="210" height="18" rx="9" fill="#91a5b5"/>
-<rect x="366" y="73" width="160" height="359" rx="56" fill="#bdcdd8"/>
-<rect x="375" y="156" width="142" height="221" rx="46" fill="#4a6276"/>
-<rect x="385" y="196" width="122" height="147" rx="24" fill="#0e1723"/>
-<rect x="392" y="207" width="108" height="121" rx="18" fill="#223449"/>
-<path d="M386 406h120" stroke="#c24b48" stroke-width="6"/>
-<g fill="#153c40" stroke="#31706e"><rect x="204" y="354" width="188" height="122" rx="38"/><rect x="500" y="354" width="188" height="122" rx="38"/></g>
-<g text-anchor="middle" fill="#6ce3c9" font-size="32" font-weight="bold"><text x="298" y="426">左后</text><text x="594" y="426">右后</text></g>
-<text x="446" y="540" text-anchor="middle" fill="#acbdd2" font-size="22">侧后视野示意　 /　 非实时影像</text></svg><section></section></article>
-<footer><span id="note">页面演示　 /　 相机待授权　 /　 悬浮窗待授权</span><button>高级面板</button></footer></main>
+*{box-sizing:border-box}body{margin:0;--bg:#f2f6fb;--card:white;--fg:#16263a;--muted:#516781;--fill:#e6eef8;--accent:#1463cf;background:var(--bg);color:var(--fg);font:26px 'Noto Sans CJK SC',sans-serif}
+body.dark{--bg:#0e121a;--card:#192537;--fg:#f4f6fc;--muted:#acbdd2;--fill:#243247;--accent:#2468c6}
+main{width:1640px;height:900px;padding:40px 78px}
+header,footer,article,.pair,.row{display:flex;align-items:center;justify-content:space-between}
+strong{font-size:46px;margin-right:auto}small{margin-right:80px;font-size:25px;color:var(--muted)}
+button{border:0;background:var(--fill);color:var(--fg);height:84px;border-radius:22px;font:700 28px 'Noto Sans CJK SC',sans-serif;cursor:pointer}
+button:hover{outline:3px solid #86b8ef}header button{width:194px}
+article{margin-top:50px;height:526px}
+section,aside{background:var(--card);border-radius:34px;padding:31px 41px;width:610px;height:526px}
+aside{width:816px;padding:40px 46px}
+.car{background:transparent;padding:0;width:856px}
+img{width:856px;height:444px;object-fit:contain}
+p,#note{font-size:24px;color:var(--muted);margin:0;line-height:54px}
+h1{margin:0;font-size:43px;height:75px}
+section button{width:100%;margin-top:12px}
+section button:first-of-type,.on{background:var(--accent);color:white}
+footer button{width:277px}footer button:last-child{width:306px}#note{line-height:83px}
+h2{font-size:34px;margin:0 0 48px}.pair button{height:216px;width:346px;font-size:36px}.pair{margin-bottom:42px}
+.row{height:105px;font-size:29px}.row span{color:var(--muted);width:300px}
+.hud{background:#111f33;color:white}.screen{width:640px;height:360px;background:#213652;margin:32px auto;border-radius:22px;position:relative}
+.screen div{position:absolute;left:402px;top:114px;width:156px;height:123px;background:#307be0;border:2px solid #8bcaff;border-radius:9px}
+</style>
+<main><header><strong>001补盲</strong><small>驻车研究版　 /　 v0.2.0</small><button id="theme">夜间模式</button></header>
+<article></article><div id="note">界面演示　 /　 相机待授权　 /　 悬浮窗待授权</div><footer></footer></main>
 <script>
-const rows=[
-['打灯补盲','打左灯看左后，打右灯看右后。双闪时隐藏。','中控悬浮　 /　 待机','开启打灯联动','查看影像','设备与权限'],
-['环视影像','先选择左右侧，再开启测试画面。仅限驻车操作。','当前选择　 /　 左后','开启测试画面','全屏后视','选左后','选右后'],
-['抬头显示','请在驻车时校准，避免遮挡车速和导航。','未选择投影屏幕','开启 HUD 投屏','选择 HUD 屏幕','投影校准'],
-['设备与权限','更新车机后，请重新核对权限与画面方向。','悬浮窗待授权','获取相机权限','悬浮窗权限','诊断（停止显示）']]
+const pages=[
+['打灯补盲','转向时显示对应侧后方，双闪时隐藏。','中控悬浮　 /　 待机','开启打灯联动','查看影像','设备与权限'],
+['环视影像','请在驻车时检查左右画面与实际方向。','','开启测试画面','全屏后视','画面调节'],
+['抬头显示','蓝框表示设定位置，请避开车速与导航。','未选择投影屏幕','开启 HUD 投屏','选择 HUD 屏幕','投影校准'],
+['设备与权限','车机升级后，请重新检查权限和画面。','悬浮窗待授权','获取相机权限','悬浮窗权限','诊断（停止显示）']]
+let side=0
 function show(i){
-document.querySelector('nav').innerHTML=['首页','影像','HUD','设置'].map((s,j)=>'<button class="'+(i===j?'on':'')+'" onclick="show('+j+')">'+s+'</button>').join('')
-let [a,b,c,...buttons]=rows[i]
-document.querySelector('section').innerHTML='<h1>'+a+'</h1><p>'+b+'</p><aside>'+c+'</aside>'+buttons.map(t=>'<button style="width:'+(t.startsWith('选')&&i===1?'48%;margin-right:2%':'100%')+'">'+t+'</button>').join('')
+let [title,hint,state,...actions]=pages[i]
+const left=[
+'<aside class="car"><img src="../res/drawable-nodpi/car.png"><p>　2024 款极氪 001　 /　 车辆示意</p></aside>',
+'<aside><h2>测试方向</h2><div class="pair">'+['选左后','选右后'].map((s,j)=>'<button class="'+(j===side?'on':'')+'" onclick="side='+j+';show(1)">'+s+'</button>').join('')+'</div><p>方向示意　 ·　 开启测试后查看摄像头画面</p></aside>',
+'<aside class="hud">投影位置示意　 /　 16 ∶ 9<div class="screen"><div></div></div></aside>',
+'<aside><h2>权限检查</h2>'+['相机','中控悬浮窗','应用版本'].map((s,j)=>'<div class="row"><b>'+s+'</b><span>'+(j===2?'v0.2.0':'待授权')+'</span></div>').join('')+'</aside>']
+document.querySelector('article').innerHTML=left[i]+'<section><h1>'+title+'</h1><p>'+hint+'</p><p>'+(state||'当前选择　 /　 '+(side?'右后':'左后'))+'</p>'+actions.map(s=>'<button>'+s+'</button>').join('')+'</section>'
+document.querySelector('footer').innerHTML=['首页','影像','HUD','设置','高级面板'].map((s,j)=>'<button class="'+(j===i?'on':'')+'" onclick="'+(j<4?'show('+j+')':'explain()')+'">'+s+'</button>').join('')
+document.querySelectorAll('section button').forEach(b=>b.onclick=()=>b.innerText==='查看影像'?show(1):b.innerText==='设备与权限'?show(3):explain())
 }
-document.onclick=e=>{
-if(!e.target.matches('section button,footer button'))return
-let s=e.target.textContent
-if(s==='查看影像')show(1)
-else if(s==='设备与权限')show(3)
-else if(/^选[左右]后/.test(s))document.querySelector('aside').textContent='当前选择　 /　 '+s.slice(1)
-else document.querySelector('#note').textContent='页面演示　 /　 '+s+' 需在 Android 应用内操作'
-}
+function explain(){document.getElementById('note').innerText='界面演示　 /　 此功能需在 Android 应用内使用'}
+document.getElementById('theme').onclick=e=>e.target.innerText=document.body.classList.toggle('dark')?'日间模式':'夜间模式'
 onresize=()=>document.querySelector('main').style.zoom=innerWidth/1640
 onresize();show(0)
 </script></html>

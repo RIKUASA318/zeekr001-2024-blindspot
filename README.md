@@ -1,4 +1,4 @@
-# 2024款极氪001补盲 · 0.1.0
+# 2024款极氪001补盲 · 0.2.0
 
 应用名称为 **001补盲**。
 面向 2024 款极氪 001 的非官方 Android 驻车研究项目。以四页入口替代密集控制面板，保留原项目高级调节。独立应用 ID 为 `io.github.rikuasa318.zeekr001blindspot`。
@@ -26,8 +26,14 @@ bash tests/test.sh
 KEY=/absolute/path/local.pk8 CERT=/absolute/path/local.x509.pem bash build.sh
 ```
 
-输出在 ../artifacts/zeekr001-2024-blindspot-0.1.0.apk。请妥善保管个人签名密钥。不同签名无法直接覆盖更新。JVM 测试涵盖导航、显示路由、灯光逻辑和模拟服务，无法验证实车权限和影像可靠性。
+输出在 ../artifacts/zeekr001-2024-blindspot-0.2.0.apk。请妥善保管个人签名密钥。不同签名无法直接覆盖更新。JVM 测试涵盖导航、显示路由、灯光逻辑和模拟服务，无法验证实车权限和影像可靠性。
 
 ## 来源与许可
 
 基于 [@姚菊长的极氪 001 打灯补盲项目](https://github.com/yaojuzhang/zeekr001-24-blindspot-hud/tree/40b8b06) v3.10.11 修改。原版权及 MIT 条款见 [LICENSE](LICENSE)。[上游说明](UPSTREAM.md) 和 CHANGELOG.md 记录原项目历史。感谢原作者及贡献者。请尊重上游关于个人驻车研究和避免有偿代装的提示。
+
+## 0.2.0
+
+主界面支持手动切换日夜并保存偏好，高级调节页沿用原深色主题。首页车辆为 AI 生成示意图。影像页选侧后需启动测试。HUD 蓝框按已保存参数在 16∶9 画布示意，实际投影以车辆为准。设置页显示相机与悬浮权限，不能证明系统开放了灯光和影像接口。
+
+参考 [2024 款内饰实拍](https://auto.qingdaonews.com/ev/wap/2023-12/11/content_23518618.htm) 和 [OTA 7.2 功能演示](https://news.qq.com/rain/a/20260702A041ZA00)。页面截图为浏览器演示。下载源码后请保留 res 目录以显示车辆。

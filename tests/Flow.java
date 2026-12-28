@@ -13,6 +13,7 @@ public class Flow {
     static Main a;
     static void init(){a=new Main();a.onCreate(null);a.onResume();a.resize();
         tap("影像");tap("选右后");assert a.testSide==2;tap("选左后");
+        tap("夜间");tap("日间");
         tap("HUD");tap("设置");tap("首页");tap("高级面板");
         tap("‹");assert !a.advanced;tap("高级面板");
     }

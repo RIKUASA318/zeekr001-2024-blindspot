@@ -79,7 +79,7 @@ public final class Main extends Panel {
     }
     @Override protected void onResume(){
         super.onResume();live=true;reload();resumeCamera();
-        if(tab==REPORT&&scale>0)redraw();
+        if((tab==REPORT||!advanced)&&scale>0)redraw();
         ui.removeCallbacks(loop);ui.post(loop);
     }
     @Override protected void onPause(){
@@ -139,60 +139,90 @@ public final class Main extends Panel {
         redraw();
     }
 
-    private void vehicle(){
-        // Schematic only. Never represents a live obstacle detection.
-        for(int i=0;i<5;i++){
-            int w=280+i*60;
-            block(516-w/2,337+68*i,w,2,LINE,0,0);
-        }
-        block(428,233,176,376,0xff101620,65,LINE);
-        block(411,342,210,18,0xff91a5b5,9,0);
-        block(436,237,160,359,0xffbdcdd8,56,WHITE);
-        block(445,320,142,221,0xff4a6276,46,0);
-        block(455,360,122,147,0xff0e1723,24,0);
-        block(462,371,108,121,0xff223449,18,0);
-        block(456,567,120,6,0xffc24b48,3,0);
-        for(int i=0;i<2;i++){
-            int x=274+i*296;
-            block(x,518,188,122,0xff153c40,38,0xff31706e);
-            label(x+58,543,100,74,i==0?"左后":"右后",32,SEA,true);
-        }
-        label(367,667,420,54,"侧后视野示意   /   非实时影像",22,MUTED,false);
+    private int ink,soft,base,surface,accent;
+    private TextView cameraState,overlayState;
+    private void paint(TextView b,boolean selected){
+        b.setTextColor(selected?WHITE:ink);
+        b.setBackground(shape(selected?accent:surface,22,0));
     }
-
+    private TextView key(int x,int y,int w,String s,Runnable r){
+        TextView b=button(x,y,w,84,s,28,r);
+        paint(b,false);
+        return b;
+    }
+    private void illustration(){
+        cameraState=overlayState=null;
+        if(section==0){
+            ImageView car=new ImageView(this);
+            car.setImageResource(getResources().getIdentifier("car","drawable",getPackageName()));
+            place(car,62,204,856,444);
+            label(110,655,780,55,"2024 款极氪 001     /     车辆示意",24,soft,false);
+        }else if(section==1){
+            block(78,174,816,526,base,34,0);
+            label(128,206,700,65,"测试方向",32,ink,true);
+            for(int i=1;i<=2;i++){
+                int side=i;
+                int x=i==1?124:502;
+                boolean pick=testSide==i;
+                block(x,308,346,216,pick?accent:surface,28,0);
+                TextView hit=label(x,308,346,216,i==1?"选左后":"选右后",36,pick?WHITE:ink,true);
+                hit.setGravity(Gravity.CENTER);
+                hit.setFocusable(true);
+                hit.setOnClickListener(v->{selectTestSide(side);redraw();});
+            }
+            label(128,565,725,72,"方向示意   ·   开启测试后查看摄像头画面",25,soft,false);
+        }else if(section==2){
+            block(78,174,816,526,0xff111f33,34,0);
+            label(124,202,710,65,"投影位置示意     /     16 ∶ 9",26,WHITE,true);
+            block(166,284,640,360,0xff213652,22,0);
+            int[] rect=Policy.hudRect(640,360,Hardware.hudBox(this));
+            block(166+rect[0],284+rect[1],rect[2],rect[3],0xff307be0,9,0xff8bcaff);
+        }else{
+            block(78,174,816,526,base,34,0);
+            label(126,214,710,70,"权限检查",36,ink,true);
+            String[] rows={"相机","中控悬浮窗","应用版本"};
+            for(int i=0;i<3;i++){
+                label(126,321+105*i,364,80,rows[i],29,ink,true);
+                TextView value=label(550,321+105*i,300,80,"v0.2.0",28,soft,false);
+                if(i==0)cameraState=value;
+                if(i==1)overlayState=value;
+            }
+        }
+    }
     private void dashboard(){
-        String[] tabs={"首页","影像","HUD","设置"};
+        boolean night=store.getBoolean("ui_night",false);
+        ink=night?WHITE:0xff16263a;
+        soft=night?MUTED:0xff516781;
+        surface=night?0xff243247:0xffe6eef8;
+        base=night?0xff192537:0xffffffff;
+        accent=night?0xff2468c6:0xff1463cf;
+        page.setBackgroundColor(night?BG:0xfff2f6fb);
+        label(78,39,460,85,"001补盲",46,ink,true);
+        label(990,40,385,84,"驻车研究版    /    v0.2.0",25,soft,false);
+        key(1370,40,194,night?"日间模式":"夜间模式",()->{
+            store.edit().putBoolean("ui_night",!night).apply();redraw();
+        });
+        illustration();
+        block(954,174,610,526,base,34,0);
         String[] titles={"打灯补盲","环视影像","抬头显示","设备与权限"};
-        String[] hints={"打左灯看左后，打右灯看右后。双闪时隐藏。",
-            "先选择左右侧，再开启测试画面。仅限驻车操作。",
-            "请在驻车时校准，避免遮挡车速和导航。",
-            "更新车机后，请重新核对权限与画面方向。"};
-        label(76,42,350,80,"001补盲",46,SEA,true);
+        String[] hints={"转向时显示对应侧后方，双闪时隐藏。","请在驻车时检查左右画面与实际方向。","蓝框表示设定位置，请避开车速与导航。","车机升级后，请重新检查权限和画面。"};
+        label(998,202,530,77,titles[section],43,ink,true);
+        label(998,283,532,48,hints[section],24,soft,false);
+        mode=label(998,337,530,54,"",25,soft,true);
+        Runnable[] actions={this::toggle,this::toggleTestDisplay,this::toggleHud,this::askCamera};
+        Runnable[] others={()->navigate(1),this::openTeslaScreen,()->pickHud(false),this::overlaySettings};
+        String[] more={"查看影像","全屏后视","选择 HUD 屏幕","悬浮窗权限"};
+        action=key(995,406,528,"",actions[section]);
+        secondary=key(995,502,528,more[section],others[section]);
+        String[] last={"设备与权限","画面调节","投影校准","诊断（停止显示）"};
+        key(995,598,528,last[section],section==3?this::openReport:section==0?()->navigate(3):this::calibration);
+        liveNote=label(80,707,1480,65,"",23,soft,false);
+        String[] tabs={"首页","影像","HUD","设置"};
         for(int i=0;i<4;i++){
             int index=i;
-            tone(button(433+i*193,44,173,76,tabs[i],28,()->navigate(index)),i==section?4:0);
+            paint(key(78+295*i,783,277,tabs[i],()->navigate(index)),i==section);
         }
-        label(1282,43,328,78,"001    /    驻车研究版",26,MUTED,false);
-        block(70,164,892,590,CARD,36,LINE);
-        vehicle();
-        label(1020,194,540,84,titles[section],50,WHITE,true);
-        lines(1020,285,550,90,hints[section],26,MUTED,2);
-        mode=label(1020,377,550,58,"",23,SEA,true);
-        Runnable[] mainActions={this::toggle,this::toggleTestDisplay,this::toggleHud,this::askCamera};
-        Runnable[] otherActions={()->navigate(1),this::openTeslaScreen,()->pickHud(false),this::overlaySettings};
-        String[] other={"查看影像","全屏后视","选择 HUD 屏幕","悬浮窗权限"};
-        action=button(1020,460,540,88,"",30,mainActions[section]);
-        secondary=button(1020,565,540,84,other[section],27,otherActions[section]);
-        if(section==1){
-            button(1020,666,261,78,"选左后",25,()->selectTestSide(1));
-            button(1299,666,261,78,"选右后",25,()->selectTestSide(2));
-        }else if(section==3){
-            button(1020,666,540,78,"诊断（停止显示）",25,this::openReport);
-        }else{
-            button(1020,666,540,78,section==2?"投影校准":"设备与权限",25,section==2?this::calibration:()->navigate(3));
-        }
-        liveNote=label(74,792,1160,72,"",24,MUTED,false);
-        access=button(1270,792,290,72,"高级面板",24,this::calibration);
+        access=key(1258,783,306,"高级面板",this::calibration);
         updateDashboard();
     }
 
@@ -222,7 +252,14 @@ public final class Main extends Panel {
         }
         text(mode,detail);
         text(action,waiting()?"正在启动":title);
-        tone(action,section==0&&active?3:4);
+        int fill=section==0&&active?0xffb43b40:accent;
+        if(!Integer.valueOf(fill).equals(action.getTag())){
+            action.setTag(fill);action.setBackground(shape(fill,22,0));action.setTextColor(WHITE);
+        }
+        if(section==3){
+            text(cameraState,camera?"已授权":"待授权");
+            text(overlayState,overlay.allowed?"已授权":"待授权");
+        }
         enable(action,!waiting()&&!(section==3&&camera));
         enable(secondary,!waiting());
         String failure=trace.get("failure");
@@ -233,7 +270,7 @@ public final class Main extends Panel {
 
     void redraw(){
         if(scale<=0||isDestroyed()||isFinishing())return;
-        page.removeAllViews();
+        page.removeAllViews();page.setBackgroundColor(BG);
         summary=null;quick=null;panelInfo=null;hudSwitch=null;hudPick=null;hudLeftBtn=null;fabSwitch=null;teslaBtn=null;
         saveDefBtn=null;restoreDefBtn=null;resetInitBtn=null;
         hudTagDec=null;hudTagVal=null;hudTagInc=null;hudTagReset=null;hudFitBtn=null;
