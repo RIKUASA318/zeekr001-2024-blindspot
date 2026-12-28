@@ -16,7 +16,7 @@ public final class DisplayService extends Service implements Playback.Host {
     static DisplayService running;
     static int waiting=-1;
     static long pendingToken;
-    static final String END="io.github.rikuasa318.nemi.STOP";
+    static final String END="io.github.rikuasa318.zeekr001blindspot.STOP";
     private final Handler ui=new Handler(Looper.getMainLooper());
     private WindowManager wm;
     private Context windowContext;
