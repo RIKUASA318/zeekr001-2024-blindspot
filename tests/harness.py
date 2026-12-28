@@ -103,7 +103,7 @@ stub("android.hardware.camera2.CameraAccessException","public int getReason(){re
 stub("android.hardware.camera2.CameraManager",'public String[] getCameraIdList(){return new String[]{"1","8"};}')
 stub("android.car.Car",'''public static int code=0;public static Car createCar(android.content.Context c){return new Car();}
  public static int gear=4; public Car getCarManager(String n){if(n.equals("property"))return this;assert n.equals("light_zeekr");return this;}
- public int getIntProperty(int p,int area){assert area==0;if(p==0x11400400)return gear;assert p==0x401B||p==0x401C;return p==0x401B?code&1:code>>1;}
+ public int getIntProperty(int p,int area){assert area==0;if(p==0x11400400){if(gear<0)throw new IllegalStateException();return gear;}assert p==0x401B||p==0x401C;return p==0x401B?code&1:code>>1;}
  public void disconnect(){}''')
 stub("android.hardware.display.DisplayManager",'''public static boolean dashboard=true,center=true,hud=false;public static int reads,mainReads;
  public android.view.Display[] getDisplays(){

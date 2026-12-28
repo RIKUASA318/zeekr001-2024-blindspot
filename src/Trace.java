@@ -22,7 +22,7 @@ final class Trace {
         if(!value.equals(get(key)))db.edit().putString(prefix+key,value).apply();
     }
     void begin(boolean auto,boolean real,int side){
-        String mode=auto?"打灯联动":(target==Policy.PREVIEW?"手动":"试显 15 秒")+" · "+Policy.SIDE[side];
+        String mode=auto?"打灯联动":(target==Policy.PREVIEW?"手动":"手动显示")+" · "+Policy.SIDE[side];
         db.edit().putString(prefix+"start",now()).putString(prefix+"mode",mode+"   /   "+(real?"8 号实拍":"测试图"))
             .putString(prefix+"latest","检查启动条件").putString(prefix+"window","尚未建窗")
             .putString(prefix+"camera",real?"等待请求相机 8":"测试图，无需相机")

@@ -104,6 +104,13 @@ public class Flow {
         tap("锁定位置");assert Hardware.box(a).locked;
         tap("测试画面：开");off();assert a.trace.get("last").startsWith("F-W2")&&a.trace.get("failure").isEmpty();
         tap("测试画面：关");View.visible=false;Handler.advance(1300);View.visible=true;issue("F-W3");off();
+        tap("测试画面：关");Handler.advance(50000);assert running.remainingTestSeconds()<=10;
+        tap("右后 ▶");Handler.advance(11000);off();tap("◀ 左后");
+        tap("开启打灯联动");quiet();tap("测试画面：关");
+        Handler.advance(61000);assert running.auto&&!running.isTestShowing();quiet();
+        light(1,300);assert WindowManager.overlay==1;Car.gear=-1;light(1,600);quiet();
+        Car.gear=4;light(0,5500);light(1,300);assert WindowManager.overlay==1;
+        light(0,1000);running.stop("test");redraw();
         // Turn-signal linked mode + gestures + lock
         Car.gear=2;tap("开启打灯联动");light(1,7000);quiet();assert running!=null;Car.gear=4;light(0,500);light(1,320);assert running.side==1;Car.gear=2;light(1,310);quiet();Car.gear=4;light(0,500);running.stop("test");redraw();
         tap("开启打灯联动");quiet();

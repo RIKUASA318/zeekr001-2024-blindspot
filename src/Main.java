@@ -216,7 +216,7 @@ public final class Main extends Panel {
             String[] rows={"相机","中控悬浮窗","应用版本"};
             for(int i=0;i<3;i++){
                 label(126,321+105*i,364,80,rows[i],29,ink,true);
-                TextView value=label(550,321+105*i,300,80,"v0.4.0",28,soft,false);
+                TextView value=label(550,321+105*i,300,80,"v0.5.0",28,soft,false);
                 if(i==0)cameraState=value;
                 if(i==1)overlayState=value;
             }
@@ -258,7 +258,7 @@ public final class Main extends Panel {
         illustration();
         block(954,174,610,526,base,34,0);
         String[] titles={"打灯补盲","环视影像","抬头显示","设备与权限"};
-        String[] hints={"转向时显示对应侧后方，双闪时隐藏。","请在驻车时检查左右画面与实际方向。","蓝框表示设定位置，请避开车速与导航。","车机升级后，请重新检查权限和画面。"};
+        String[] hints={"转向时显示对应侧后方，双闪时隐藏。","驻车测试限时 60 秒，切换方向不延长。","蓝框表示设定位置，请避开车速与导航。","车机升级后，请重新检查权限和画面。"};
         label(998,202,530,77,titles[section],43,ink,true);
         label(998,283,532,48,hints[section],24,soft,false);
         mode=label(998,337,530,54,"",25,soft,true);
@@ -317,6 +317,7 @@ public final class Main extends Panel {
         }
         if(svc!=null&&svc.engine!=null&&svc.engine.lamp!=null&&svc.engine.lamp.reversing&&section<2)
             detail=svc.engine.lamp.gearState;
+        if(test&&section<2)detail+=" · "+svc.remainingTestSeconds()+" 秒";
         text(mode,detail);
         text(action,waiting()?"正在启动":title);
         int fill=section==0&&active?0xffb43b40:accent;
@@ -330,6 +331,7 @@ public final class Main extends Panel {
         enable(action,!waiting()&&!(section==3&&camera));
         enable(secondary,!waiting());
         String failure=trace.get("failure");
+        if(!test&&info.startsWith("已开启盲区测试画面"))info="";
         String note=!failure.isEmpty()&&!active?failure:!info.isEmpty()?info:
             (camera?"相机已授权":"相机待授权")+"     /     "+(overlay.allowed?"悬浮窗已授权":"悬浮窗待授权");
         if(svc!=null&&svc.engine!=null&&svc.engine.lamp!=null)
@@ -633,7 +635,7 @@ public final class Main extends Panel {
             if(f.fabOnly&&!camera){pendingCamera=true;pendingTest=true;askCamera();return;}
             boolean nextOn=!f.isTestShowing();
             f.setTestDisplay(nextOn,testSide);
-            info=nextOn?("已开启盲区测试画面 · "+SIDE[testSide]+"（无需打灯，可直接左右切换）"):
+            info=nextOn?("已开启盲区测试画面 · "+SIDE[testSide]+"（最多 60 秒）"):
                 (DisplayService.running!=null&&!DisplayService.running.fabOnly?"已关闭测试画面，恢复打灯监听":"已关闭盲区测试画面");
             refresh();return;
         }
@@ -644,12 +646,12 @@ public final class Main extends Panel {
             trace.put("screen","主屏 #0   ·   TYPE_APPLICATION_OVERLAY 2038");
             trace.put("flow",overlay.report()+"    UID "+android.os.Process.myUid()+"\n"+
                 "SYSTEM_ALERT_WINDOW    "+Hardware.permission(this,Hardware.SAW)+"\n"+
-                "INTERNAL_SYSTEM_WINDOW    "+Hardware.permission(this,Hardware.ISW));
+                "INTERNAL_SYSTEM_WINDOW（未申请）    "+Hardware.permission(this,Hardware.ISW));
             if(!overlay.allowed){
                 trace.error("A1","悬浮检查未通过 · "+overlay.report());refresh();return;
             }
             launch(0,true);
-            info="已开启盲区测试画面 · "+SIDE[testSide]+"（无需打灯，可直接左右切换）";
+            info="已开启盲区测试画面 · "+SIDE[testSide]+"（最多 60 秒）";
         }else if(target==DASH){
             pick(true,true);
         }
@@ -867,7 +869,7 @@ public final class Main extends Panel {
             text(hudFitBtn,"适配："+HUD_FIT_NAME[hudBox[5]]);tone(hudFitBtn,hudBox[5]==1?1:4);
         }
         if(testSwitch!=null){
-            text(testSwitch,testOn?"测试画面：开  ✓":"测试画面：关");tone(testSwitch,testOn?4:0);enable(testSwitch,!wait);
+            text(testSwitch,testOn?"测试画面：开 "+runSvc.remainingTestSeconds()+" 秒":"测试画面：关");tone(testSwitch,testOn?4:0);enable(testSwitch,!wait);
             tone(testLeftBtn,testSide==1?1:0);enable(testLeftBtn,!wait);
             tone(testRightBtn,testSide==2?1:0);enable(testRightBtn,!wait);
             text(modeSwitch,splitMode?"拆分模式":"同步锁定");tone(modeSwitch,splitMode?1:4);
@@ -1012,7 +1014,7 @@ public final class Main extends Panel {
             trace.put("screen","主屏 #0   ·   TYPE_APPLICATION_OVERLAY 2038");
             trace.put("flow",overlay.report()+"    UID "+android.os.Process.myUid()+"\n"+
                 "SYSTEM_ALERT_WINDOW    "+Hardware.permission(this,Hardware.SAW)+"\n"+
-                "INTERNAL_SYSTEM_WINDOW    "+Hardware.permission(this,Hardware.ISW));
+                "INTERNAL_SYSTEM_WINDOW（未申请）    "+Hardware.permission(this,Hardware.ISW));
             if(!overlay.allowed){
                 trace.error("A1","悬浮检查未通过 · "+overlay.report());refresh();return;
             }
@@ -1098,7 +1100,7 @@ public final class Main extends Panel {
         lines(304,y,1260,62,value,23,fg,2);
     }
     private void makeReport(){
-        title(NAME[target]+"诊断","24款001补盲   /   v0.4.0   ·   "+Trace.now());
+        title(NAME[target]+"诊断","24款001补盲   /   v0.5.0   ·   "+Trace.now());
         label(620,29,454,64,"已定格   ·   请驻车拍下整屏",27,SEA,true);
         button(1094,23,286,74,"详细记录",26,this::moreReport);
         tone(button(1396,23,198,74,"返回",27,this::back),2);
@@ -1118,7 +1120,7 @@ public final class Main extends Panel {
             "     /     "+summary,WHITE);
         if(f){
             row(1,"悬浮授权",overlay.report()+"     ·     "+trace.or("entry","尚未打开授权页"),overlay.allowed?SEA:HOT);
-            row(2,"清单与授权","SYSTEM_ALERT_WINDOW    "+Hardware.permission(this,Hardware.SAW)+"\nINTERNAL_SYSTEM_WINDOW    "+Hardware.permission(this,Hardware.ISW),WHITE);
+            row(2,"授权检查","SYSTEM_ALERT_WINDOW    "+Hardware.permission(this,Hardware.SAW)+"\nINTERNAL_SYSTEM_WINDOW（未申请）    "+Hardware.permission(this,Hardware.ISW),WHITE);
         }else{
             int id=store.getInt("dashId",-1);
             row(1,"可见屏幕",Hardware.screens(this),WHITE);
@@ -1137,7 +1139,7 @@ public final class Main extends Panel {
     private void moreReport(){
         String s=trace.more()+"\n\n本次权限检查    "+trace.get("flow")+"\n当前悬浮    "+overlay.report()+
           "\nSYSTEM_ALERT_WINDOW    "+Hardware.permission(this,Hardware.SAW)+
-          "\nINTERNAL_SYSTEM_WINDOW    "+Hardware.permission(this,Hardware.ISW)+
+          "\nINTERNAL_SYSTEM_WINDOW（未申请）    "+Hardware.permission(this,Hardware.ISW)+
           "\n相机    "+Hardware.cameras(this)+"\n\n屏幕    "+Hardware.screens(this);
         if(target==DASH)s+="\n取景    "+java.util.Arrays.toString(dash);
         new AlertDialog.Builder(this).setTitle(NAME[target]+"  /  24款001补盲  ·  详细记录").setMessage(s).setPositiveButton("关闭",null).show();

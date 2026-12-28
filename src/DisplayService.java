@@ -104,6 +104,7 @@ public final class DisplayService extends Service implements Playback.Host {
             }else if(!fabOnly){
                 engine=new Playback(this,this,trace,auto,real,side);engine.start();
             }
+            if(testMode)testUntil=SystemClock.elapsedRealtime()+60000;
             if(!ended)ui.post(monitor);
         }catch(RuntimeException|LinkageError ex){fail("S2","启动服务 · "+Hardware.explain(ex));}
         return START_NOT_STICKY;
@@ -129,10 +130,18 @@ public final class DisplayService extends Service implements Playback.Host {
             try{nm.notify(114,n);}catch(RuntimeException ignored){}
         }
     }
+    private long testUntil;
+    int remainingTestSeconds(){
+        return (int)Math.max(0,(testUntil-SystemClock.elapsedRealtime()+999)/1000);
+    }
     private final Runnable monitor=new Runnable(){
         public void run(){
             if(ended)return;
             try{
+                if(isTestShowing()&&remainingTestSeconds()==0){
+                    setTestDisplay(false,side);
+                    if(ended)return;
+                }
                 if(!auto&&!testMode&&!fabOnly&&!teslaOpen&&SystemClock.elapsedRealtime()>=until){stop("试显已结束 · 15 秒");return;}
                 if(target==FLOAT){
                     Hardware.Overlay a=new Hardware.Overlay(DisplayService.this);
@@ -188,6 +197,7 @@ public final class DisplayService extends Service implements Playback.Host {
     boolean isTestShowing(){return !ended&&!teslaOpen&&(testMode||testOverride);}
     void setTestDisplay(boolean on,int nextSide){
         if(ended)return;
+        if(on&&!isTestShowing())testUntil=SystemClock.elapsedRealtime()+60000;
         int s=nextSide==2?2:1;
         if(teslaOpen)closeTesla(false);
         if(auto){
@@ -325,14 +335,15 @@ public final class DisplayService extends Service implements Playback.Host {
             if(teslaSavedAuto){
                 auto=true;testMode=false;fabOnly=false;
                 engine=new Playback(this,this,trace,true,true,0);
-                if(teslaSavedOverride){engine.testOverride=true;engine.testSide=teslaSavedSide;}
+                testOverride=teslaSavedOverride&&remainingTestSeconds()>0;
+                if(testOverride){engine.testOverride=true;engine.testSide=teslaSavedSide;}
                 engine.start();announce();
-            }else if(teslaSavedTest){
+            }else if(teslaSavedTest&&remainingTestSeconds()>0){
                 auto=false;testMode=true;fabOnly=false;
                 engine=new Playback(this,this,trace,false,true,teslaSavedSide);
                 engine.start();announce();
             }else if(Hardware.fabEnabled(this)){
-                fabOnly=true;auto=false;testMode=false;announce();
+                fabOnly=true;auto=false;testMode=false;testOverride=false;announce();
             }else{
                 ended("已关闭全屏后视");
             }

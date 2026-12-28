@@ -22,7 +22,9 @@ final class Lamp implements Runnable {
     private Object gears;
     private Method gearRead;
     private boolean gearKnown; volatile boolean reversing;
+    private long retryGearAt;
     private boolean blocked(){
+        if(gears==null && car!=null && SystemClock.elapsedRealtime()>=retryGearAt)connectGear();
         if(gears==null)return gearKnown;
         try{
             int gear=(Integer)gearRead.invoke(gears,0x11400400,0);
@@ -31,8 +33,20 @@ final class Lamp implements Runnable {
             gearState=gear==2?"倒车中，已暂停联动":"挡位可读";
             return gear==2;
         }catch(Exception e){
-            gearState="挡位读取失败，避让未确认";gears=null;
+            gearState=gearKnown?"挡位读取中断，已暂停联动":"挡位读取失败，避让未确认";
+            gears=null;retryGearAt=SystemClock.elapsedRealtime()+5000;
             return gearKnown;
+        }
+    }
+    private void connectGear(){
+        retryGearAt=SystemClock.elapsedRealtime()+5000;
+        try{
+            Object property=Class.forName("android.car.Car").getMethod("getCarManager",String.class).invoke(car,"property");
+            gearRead=property.getClass().getMethod("getIntProperty",int.class,int.class);
+            gears=property;
+        }catch(Exception ignored){
+            gears=null;
+            gearState=gearKnown?"挡位服务中断，已暂停联动":"未获取挡位，无法确认倒车避让";
         }
     }
     private void connect()throws Exception{
@@ -41,10 +55,7 @@ final class Lamp implements Runnable {
         stage="Car.createCar";
         car=api.getMethod("createCar",Context.class).invoke(null,app);
         if(car==null)throw new IllegalStateException("车辆服务未连接");
-        try{
-            gears=api.getMethod("getCarManager",String.class).invoke(car,"property");
-            gearRead=gears.getClass().getMethod("getIntProperty",int.class,int.class);
-        }catch(Exception ignored){gears=null;}
+        gears=null;retryGearAt=0;
         stage="light_zeekr";
         manager=api.getMethod("getCarManager",String.class).invoke(car,"light_zeekr");
         if(manager==null)throw new IllegalStateException("车灯服务不可用");

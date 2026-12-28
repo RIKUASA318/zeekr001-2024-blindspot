@@ -127,7 +127,7 @@ public final class Studio extends Panel {
             "。预设为 8295 / OS 7.2.5，环视 #8，后视 #3。能枚举摄像头不代表能取流。仅自动联动尝试读取挡位。";
     }
     void files(){
-        label(110,184,1350,70,"本地配置   /   001补盲  0.4.0",32,WHITE,true);
+        label(110,184,1350,70,"本地配置   /   001补盲  0.5.0",32,WHITE,true);
         button(110,283,675,90,"导出配置",28,()->document(true));
         button(824,283,675,90,"导入配置",28,()->{if(idle())document(false);});
         boolean hint=prefs.getBoolean("boot_hint",false);
@@ -135,9 +135,15 @@ public final class Studio extends Panel {
             if(!hint&&Build.VERSION.SDK_INT>=33)requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},81);
             prefs.edit().putBoolean("boot_hint",!hint).apply();redraw();
         });
-        button(824,401,675,90,"在浏览器查看 GitHub 发布页",25,()->{
-            try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/RIKUASA318/zeekr001-2024-blindspot/releases")));}
-            catch(Exception e){message("未找到浏览器");}
+        button(824,401,675,90,"清除本机诊断记录",26,()->{
+            if(!idle())return;
+            new AlertDialog.Builder(this).setTitle("清除本机诊断记录？")
+                .setMessage("仅删除应用保存的诊断和异常记录，不改变画面设置和权限。")
+                .setNegativeButton("取消",null).setPositiveButton("清除",(dialog,which)->{
+                    if(!idle())return;
+                    getSharedPreferences("001.reports",MODE_PRIVATE).edit().clear().apply();
+                    message("本机诊断记录已清除");
+                }).show();
         });
         boolean link=prefs.getBoolean("launch_link",false);
         button(110,519,675,90,"打开应用时联动   "+(link?"已开启":"已关闭"),27,()->{
@@ -147,10 +153,10 @@ public final class Studio extends Panel {
             prefs.edit().putBoolean("launch_link",!link).apply();redraw();
         });
         button(824,519,675,90,"核对本地 APK 版本和签名",26,()->{
-            try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),12);}
+            try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).putExtra(Intent.EXTRA_LOCAL_ONLY,true).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),12);}
             catch(Exception e){message("未找到文件选择器");}
         });
-        lines(110,624,1370,112,"开机仅提醒，打开应用后可自动监听。仅对已核对的系统和中控悬浮生效。\n导入会替换显示设置，不含授权、日志和启动项。发布页尚未开放。",24,MUTED,2);
+        lines(110,624,1370,112,"开机仅提醒，打开应用后可自动监听。仅对已核对的系统和中控悬浮生效。\n导入会替换显示设置，不含授权、日志和启动项。仅选择本地文件。",24,MUTED,2);
     }
     private String compare(Uri uri)throws Exception{
         File file=File.createTempFile("candidate",".apk",getCacheDir());
@@ -175,7 +181,7 @@ public final class Studio extends Panel {
     }
     void document(boolean save){
         Intent intent=new Intent(save?Intent.ACTION_CREATE_DOCUMENT:Intent.ACTION_OPEN_DOCUMENT)
-            .addCategory(Intent.CATEGORY_OPENABLE).setType(save?"text/plain":"*/*");
+            .putExtra(Intent.EXTRA_LOCAL_ONLY,true).addCategory(Intent.CATEGORY_OPENABLE).setType(save?"text/plain":"*/*");
         if(save)intent.putExtra(Intent.EXTRA_TITLE,"001-display.txt");
         try{startActivityForResult(intent,save?10:11);}
         catch(Exception e){message("车机未提供文件选择器");}
