@@ -13,7 +13,13 @@ public class Flow {
     static Main a;
     static void init(){a=new Main();a.onCreate(null);a.onResume();a.resize();
         tap("影像");tap("选右后");assert a.testSide==2;tap("选左后");
-        tap("夜间");tap("日间");
+        assert Main.useNight(0,0x23) && !Main.useNight(0,0x13);
+        assert Main.useNight(2,0x13) && !Main.useNight(1,0x23);
+        tap("夜间");assert a.page.bgColor==Panel.BG;
+        tap("日间");assert a.page.bgColor!=Panel.BG;
+        tap("跟随系统");assert a.section==1;
+        a.onConfigurationChanged(new android.content.res.Configuration());
+        assert a.section==1;
         tap("HUD");tap("设置");tap("首页");tap("高级面板");
         tap("‹");assert !a.advanced;tap("高级面板");
     }

@@ -74,7 +74,7 @@ stub("android.content.Context",'''public static boolean camera=true;public stati
     static java.util.Map<String,SharedPreferences> map=new java.util.HashMap<>();
     public SharedPreferences getSharedPreferences(String k,int m){return map.computeIfAbsent(k,s->new SharedPreferences());}
     public int checkSelfPermission(String s){return s.equals(android.Manifest.permission.CAMERA)&&camera?0:-1;}
-    public static class Resources {public int getIdentifier(String a,String b,String c){return 1;}} public Resources getResources(){return new Resources();}
+    public static class Resources {public android.content.res.Configuration getConfiguration(){return new android.content.res.Configuration();} public int getIdentifier(String a,String b,String c){return 1;}} public Resources getResources(){return new Resources();}
     public String getPackageName(){return "com.zeekr.mirror.sidepanel.hud";}
     public Context getApplicationContext(){return this;}
     public Context createDisplayContext(android.view.Display d){assert d.getDisplayId()==0||d.getDisplayId()==2;Context c=new Context();c.boundDisplayId=d.getDisplayId();return c;}
@@ -90,7 +90,7 @@ stub("android.content.Context",'''public static boolean camera=true;public stati
         new com.zeekrview.parked.DisplayService().onStartCommand(in,0,1);return in;
     }
 ''')
-stub("android.content.res.Configuration")
+stub("android.content.res.Configuration","public static final int UI_MODE_NIGHT_MASK=48,UI_MODE_NIGHT_YES=32;public int uiMode;")
 stub("android.content.res.ColorStateList","public static ColorStateList valueOf(int i){return new ColorStateList();}")
 stub("android.net.Uri","public static Uri parse(String s){return new Uri();}")
 stub("android.provider.Settings",'''public static boolean allow;
@@ -231,7 +231,7 @@ stub("android.app.Presentation",'''public static int count,calls;static public b
 stub("android.app.Activity",'''public boolean finished,removedTask;
  public void setContentView(Object v){}public android.view.Window getWindow(){return new android.view.Window();}
  protected void onCreate(android.os.Bundle b){}protected void onSaveInstanceState(android.os.Bundle b){}
- protected void onResume(){}protected void onPause(){}protected void onDestroy(){}
+ public void onConfigurationChanged(android.content.res.Configuration c){} protected void onResume(){}protected void onPause(){}protected void onDestroy(){}
  public boolean isFinishing(){return finished;}public boolean isDestroyed(){return finished;}public void onBackPressed(){}
  public void finish(){finished=true;onDestroy();}public void finishAndRemoveTask(){removedTask=true;finish();}
  public void overridePendingTransition(int a,int b){}

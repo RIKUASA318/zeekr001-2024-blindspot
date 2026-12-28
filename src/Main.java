@@ -1,5 +1,6 @@
 package com.zeekrview.parked;
 import android.Manifest;
+import android.content.res.Configuration;
 import android.app.*;
 import android.content.*;
 import android.graphics.*;
@@ -183,25 +184,39 @@ public final class Main extends Panel {
             String[] rows={"相机","中控悬浮窗","应用版本"};
             for(int i=0;i<3;i++){
                 label(126,321+105*i,364,80,rows[i],29,ink,true);
-                TextView value=label(550,321+105*i,300,80,"v0.2.0",28,soft,false);
+                TextView value=label(550,321+105*i,300,80,"v0.3.0",28,soft,false);
                 if(i==0)cameraState=value;
                 if(i==1)overlayState=value;
             }
         }
     }
+    static boolean useNight(int theme,int uiMode){
+        return theme==2 || (theme==0 && (uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES);
+    }
+
+    @Override public void onConfigurationChanged(Configuration config){
+        super.onConfigurationChanged(config);
+        if(store!=null && store.getInt("theme_mode",0)==0 && !advanced && tab==HOME)redraw();
+    }
+
     private void dashboard(){
-        boolean night=store.getBoolean("ui_night",false);
+        int theme=store.getInt("theme_mode",0);
+        boolean night=useNight(theme,getResources().getConfiguration().uiMode);
         ink=night?WHITE:0xff16263a;
         soft=night?MUTED:0xff516781;
         surface=night?0xff243247:0xffe6eef8;
         base=night?0xff192537:0xffffffff;
         accent=night?0xff2468c6:0xff1463cf;
         page.setBackgroundColor(night?BG:0xfff2f6fb);
-        label(78,39,460,85,"001补盲",46,ink,true);
-        label(990,40,385,84,"驻车研究版    /    v0.2.0",25,soft,false);
-        key(1370,40,194,night?"日间模式":"夜间模式",()->{
-            store.edit().putBoolean("ui_night",!night).apply();redraw();
-        });
+        String[] names={"跟随系统","日间","夜间"};
+        for(int i=0;i<names.length;i++){
+            int choice=i;
+            TextView option=key(954+i*207,40,196,names[i],()->{
+                store.edit().putInt("theme_mode",choice).apply();
+                redraw();
+            });
+            paint(option,theme==i);
+        }
         illustration();
         block(954,174,610,526,base,34,0);
         String[] titles={"打灯补盲","环视影像","抬头显示","设备与权限"};
@@ -282,7 +297,7 @@ public final class Main extends Panel {
         for(int i=0;i<11;i++){viewBars[i]=null;viewVal[i]=null;viewDown[i]=null;viewUp[i]=null;viewReset[i]=null;}
         if(tab==REPORT){makeReport();return;}
         if(!advanced){dashboard();return;}
-        button(46,23,488,74,"‹   返回 001补盲",26,()->navigate(section));
+        button(46,23,488,74,"‹   返回",26,()->navigate(section));
         screenState=label(616,23,216,74,"",24,SEA,true);screenState.setGravity(Gravity.CENTER);
         cameraButton=button(846,23,246,74,"获取相机权限",25,this::askCamera);
         overlayButton=button(1106,23,224,74,"悬浮权限",25,this::overlaySettings);
@@ -1025,7 +1040,7 @@ public final class Main extends Panel {
         lines(304,y,1260,62,value,23,fg,2);
     }
     private void makeReport(){
-        title(NAME[target]+"诊断","24款001补盲   /   v3.10.11   ·   "+Trace.now());
+        title(NAME[target]+"诊断","24款001补盲   /   v0.3.0   ·   "+Trace.now());
         label(620,29,454,64,"已定格   ·   请驻车拍下整屏",27,SEA,true);
         button(1094,23,286,74,"详细记录",26,this::moreReport);
         tone(button(1396,23,198,74,"返回",27,this::back),2);
