@@ -167,7 +167,7 @@ public final class Main extends Panel {
             "先选择左右侧，再开启测试画面。仅限驻车操作。",
             "请在驻车时校准，避免遮挡车速和导航。",
             "更新车机后，请重新核对权限与画面方向。"};
-        label(76,42,350,80,"2024款极氪001补盲",32,SEA,true);
+        label(76,42,350,80,"001补盲",46,SEA,true);
         for(int i=0;i<4;i++){
             int index=i;
             tone(button(433+i*193,44,173,76,tabs[i],28,()->navigate(index)),i==section?4:0);
@@ -245,7 +245,7 @@ public final class Main extends Panel {
         for(int i=0;i<11;i++){viewBars[i]=null;viewVal[i]=null;viewDown[i]=null;viewUp[i]=null;viewReset[i]=null;}
         if(tab==REPORT){makeReport();return;}
         if(!advanced){dashboard();return;}
-        button(46,23,488,74,"‹   返回首页面板",26,()->navigate(section));
+        button(46,23,488,74,"‹   返回 001补盲",26,()->navigate(section));
         screenState=label(616,23,216,74,"",24,SEA,true);screenState.setGravity(Gravity.CENTER);
         cameraButton=button(846,23,246,74,"获取相机权限",25,this::askCamera);
         overlayButton=button(1106,23,224,74,"悬浮权限",25,this::overlaySettings);
