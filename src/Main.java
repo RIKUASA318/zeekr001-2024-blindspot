@@ -44,7 +44,7 @@ public final class Main extends Panel {
             tab=state.getInt("tab",HOME)==REPORT?REPORT:HOME;
             dashTab=state.getInt("dashTab",0);panelSide=state.getInt("panelSide",0);subTab=state.getInt("subTab",0);
             testSide=state.getInt("testSide",1)==2?2:1;
-            previewSide=state.getInt("previewSide",testSide);alternate=state.getBoolean("alternate");section=clamp(state.getInt("section",0),0,3);
+            previewSide=state.getInt("previewSide",testSide);carView=clamp(state.getInt("carView",0),0,2);section=clamp(state.getInt("section",0),0,3);
             requestTarget=state.getInt("req",-1);pendingCamera=state.getBoolean("asking");pendingTest=state.getBoolean("askingTest");pendingTesla=state.getBoolean("askingTesla");
         }
         DisplayService f=DisplayService.running;
@@ -75,7 +75,7 @@ public final class Main extends Panel {
         uHOffL=Hardware.userHudOff(this,false);uHOffR=Hardware.userHudOff(this,true);
     }
     @Override protected void onSaveInstanceState(Bundle out){
-        out.putInt("previewSide",previewSide);out.putBoolean("alternate",alternate);out.putInt("section",section);
+        out.putInt("previewSide",previewSide);out.putInt("carView",carView);out.putInt("section",section);
         out.putInt("tab",tab);out.putInt("dashTab",dashTab);out.putInt("panelSide",panelSide);
         out.putInt("subTab",subTab);out.putInt("testSide",testSide);
         out.putInt("req",requestTarget);out.putBoolean("asking",pendingCamera);out.putBoolean("askingTest",pendingTest);out.putBoolean("askingTesla",pendingTesla);
@@ -159,7 +159,7 @@ public final class Main extends Panel {
     private TextView liveNote,action,secondary,mode;
 
     private void navigate(int index){
-        section=index;
+        section=index;demoUntil=0;carView=0;
         advanced=false;
         redraw();
     }
@@ -183,29 +183,51 @@ public final class Main extends Panel {
         return b;
     }
     private long demoUntil;
-    private TextView flashL,flashR;
-    boolean alternate;
+    private final ImageView[] beams=new ImageView[2];
+    private final TextView[] directions=new TextView[2];
+    int carView;
     private int previewSide=1;
-    private int nightColor(){return ink==WHITE?0xffffbe69:0xff974500;}
+    private int asset(String name){return getResources().getIdentifier(name,"drawable",getPackageName());}
+    private void pickArea(int side){
+        demoUntil=0;selectTestSide(side);navigate(1);
+    }
+    private void showDirection(int side,boolean blink){
+        for(int i=0;i<2;i++){
+            boolean lit=side==i+1&&blink;
+            beams[i].setVisibility(lit?View.VISIBLE:View.INVISIBLE);
+            directions[i].setTextColor(lit?(carView==0?0xff603404:ink==WHITE?0xffffb761:0xff974500)
+                :ink==WHITE?0xffc0e1ff:0xff1c537e);
+        }
+    }
     private void illustration(){
         cameraState=overlayState=null;
         if(section==0){
-            block(158,499,676,23,ink==WHITE?0x33000000:0x11516781,12,0);
+            for(int i=0;i<2;i++){
+                int side=i+1;
+                String prefix=i==0?"fan_l_":"fan_r_";
+                int x=i==0?90:602;
+                ImageView area=new ImageView(this);
+                beams[i]=new ImageView(this);
+                if(carView==0){
+                    area.setImageResource(asset(prefix+(ink==WHITE?"night":"day")));
+                    beams[i].setImageResource(asset(prefix+"lit"));
+                    place(area,x,320,280,320);place(beams[i],x,320,280,320);
+                    area.setOnClickListener(v->pickArea(side));
+                }
+                TextView t=label(i==0?142:650,carView==0?487:594,180,80,i==0?"左后区域":"右后区域",25,ink,true);
+                directions[i]=t;t.setGravity(Gravity.CENTER);t.setFocusable(true);
+                t.setOnClickListener(v->pickArea(side));
+            }
             ImageView car=new ImageView(this);
-            car.setImageResource(getResources().getIdentifier(alternate?"front":"car","drawable",getPackageName()));
-            place(car,42,134,890,466);
+            car.setImageResource(asset(new String[]{"overhead","car","front"}[carView]));
+            if(carView==0)place(car,356,143,260,520);else place(car,42,134,890,450);
             car.setContentDescription("切换车辆视角");
             car.setFocusable(true);
-            car.setOnClickListener(v->{alternate=!alternate;redraw();});
-            flashL=label(135,519,240,66,"◀  左转",28,nightColor(),true);
-            flashR=label(615,519,240,66,"右转  ▶",28,nightColor(),true);
-            block(457,629,alternate?12:36,12,alternate?soft:accent,6,0);
-            block(alternate?481:505,629,alternate?36:12,12,alternate?accent:soft,6,0);
-            for(int i=1;i<=2;i++){
-                int side=i;
-                key(i==1?125:597,597,245,i==1?"左后区域":"右后区域",()->{
-                    selectTestSide(side);navigate(1);
-                });
+            car.setOnClickListener(v->{carView=(carView+1)%3;redraw();});
+            int dot=444;
+            for(int i=0;i<3;i++){
+                int w=carView==i?36:12;
+                block(dot,682,w,12,i==carView?accent:surface,6,0);dot+=w+12;
             }
         }else if(section==1){
             block(78,174,816,526,base,34,0);
@@ -214,8 +236,8 @@ public final class Main extends Panel {
                 int side=i;
                 int x=i==1?124:502;
                 boolean pick=testSide==i;
-                block(x,308,346,216,pick?accent:surface,28,0);
-                TextView hit=label(x,308,346,216,i==1?"选左后":"选右后",36,pick?WHITE:ink,true);
+                block(x,308,346,216,pick?surface:base,28,pick?accent:surface);
+                TextView hit=label(x,308,346,216,i==1?"选左后":"选右后",34,pick?(ink==WHITE?0xff90cbff:accent):soft,true);
                 hit.setGravity(Gravity.CENTER);
                 hit.setFocusable(true);
                 hit.setOnClickListener(v->{selectTestSide(side);redraw();});
@@ -235,17 +257,23 @@ public final class Main extends Panel {
             float fit=Math.min(640f/dim.x,305f/dim.y);
             int x=486-Math.round(dim.x*fit/2),y=427-Math.round(dim.y*fit/2);
             block(x,y,Math.round(dim.x*fit),Math.round(dim.y*fit),0xff213652,22,0);
+            int mask=store.getInt("avoid_mask",Policy.DEFAULT_MASK);
+            int pw=Math.round(dim.x*fit),ph=Math.round(dim.y*fit);
+            for(int j=0;j<15;j++)if((mask&(1<<j))!=0)
+                block(x+j%5*pw/5,y+j/5*ph/3,Math.max(1,pw/5-1),Math.max(1,ph/3-1),0xff72502b,3,0);
             int[] rect=Policy.hudRect(dim.x,dim.y,Hardware.hudFor(this,previewSide),mirror);
             block(x+Math.round(rect[0]*fit),y+Math.round(rect[1]*fit),Math.round(rect[2]*fit),Math.round(rect[3]*fit),0xff307be0,9,0xff8bcaff);
-            key(130,596,337,"预览左侧",()->{previewSide=1;redraw();});
-            key(500,596,337,"预览右侧",()->{previewSide=2;redraw();});
+            paint(key(130,596,337,"预览左侧",()->{previewSide=1;redraw();}),previewSide==1);
+            paint(key(500,596,337,"预览右侧",()->{previewSide=2;redraw();}),previewSide==2);
         }else{
             block(78,174,816,526,base,34,0);
             label(126,214,710,70,"权限检查",36,ink,true);
             String[] rows={"相机","中控悬浮窗","应用版本"};
             for(int i=0;i<3;i++){
+                if(i>0)block(126,309+105*i,714,2,surface,1,0);
                 label(126,321+105*i,364,80,rows[i],29,ink,true);
-                TextView value=label(550,321+105*i,300,80,"v2.0.0",28,soft,false);
+                TextView value=label(550,321+105*i,300,80,"v2.1.0",28,soft,false);
+                value.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
                 if(i==0)cameraState=value;
                 if(i==1)overlayState=value;
             }
@@ -273,9 +301,9 @@ public final class Main extends Panel {
         boolean night=useNight(theme,getResources().getConfiguration().uiMode);
         ink=night?WHITE:0xff16263a;
         soft=night?MUTED:0xff516781;
-        surface=night?0xff243247:0xffe6eef8;
+        surface=night?0xff243247:0xffe1edf9;
         base=night?0xff192537:0xffffffff;
-        accent=night?0xff2468c6:0xff1463cf;
+        accent=night?0xff205fae:0xff145fba;
         page.setBackgroundColor(night?BG:0xfff2f6fb);
         String[] names={"跟随系统","日间","夜间"};
         if(section==3){
@@ -291,11 +319,13 @@ public final class Main extends Panel {
                 key(338,40,236,"方案与安全",()->studio(4));
                 key(598,40,224,"转向演示",()->{
                     if(busy()){info="请先停止显示，再演示转向";return;}
+                    if(carView!=0){carView=0;redraw();}
                     demoUntil=SystemClock.elapsedRealtime()+4800;
                     refresh();
                 });
             }
             TextView emergency=key(78,40,234,"紧急停止",this::emergency);
+            emergency.setBackground(shape(night?0xff37252d:0xfffcebee,24,0));
             emergency.setTextColor(night?RED:0xffac2436);
             TextView themeButton=key(1252,40,312,"◐  "+names[theme]+(theme==0?(night?" · 夜":" · 日"):""),()->setThemeMode((theme+1)%3));
             themeButton.setContentDescription("切换主题，当前"+names[theme]+(night?"，夜间":"，日间"));
@@ -305,12 +335,12 @@ public final class Main extends Panel {
         if(section==0){
             label(1000,214,520,84,"打灯补盲",49,ink,true);
             mode=lines(1000,304,520,85,"",30,accent,2);
-            label(1000,393,530,52,"随转向灯显示侧后方，双闪时隐藏",25,soft,false);
+            label(1000,393,530,52,"随转向灯显示，双闪时自动收起",25,soft,false);
             action=key(995,472,528,"",this::toggle);
             secondary=key(995,575,528,"全屏后视",this::openTeslaScreen);
         }else{
             String[] titles={"","环视影像","抬头显示","设备与权限"};
-            String[] hints={"","驻车测试 60 秒，可在调节页续时一次。","蓝框表示设定位置，请避开车速与导航。","车机升级后，请重新检查权限和画面。"};
+            String[] hints={"","驻车测试 60 秒，可在调节页续时一次。","蓝框为投影，琥珀色为手动避让区。","车机升级后，请重新检查权限和画面。"};
             label(998,202,530,77,titles[section],43,ink,true);
             label(998,283,532,48,hints[section],24,soft,false);
             mode=label(998,337,530,54,"",25,soft,true);
@@ -322,9 +352,13 @@ public final class Main extends Panel {
         }
         liveNote=label(80,707,1480,65,"",23,soft,false);
         String[] tabs={"首页","影像","HUD","设置"};
+        block(78,775,1485,100,base,32,0);
         for(int i=0;i<4;i++){
             int index=i;
-            paint(key(78+375*i,783,359,tabs[i],()->navigate(index)),i==section);
+            TextView nav=key(86+369*i,783,362,tabs[i],()->navigate(index));
+            nav.setBackground(shape(i==section?surface:base,25,0));
+            nav.setTextColor(i==section?(night?0xff90cbff:accent):soft);
+            if(i==section)block(239+369*i,853,56,5,night?0xff90cbff:accent,3,0);
         }
 
         updateDashboard();
@@ -373,8 +407,7 @@ public final class Main extends Panel {
             long remaining=demoUntil-SystemClock.elapsedRealtime();
             if(remaining>0){activeSide=remaining>2400?1:2;detail="转向演示 · "+SIDE[activeSide];}
             boolean blink=(SystemClock.elapsedRealtime()/400)%2==0;
-            flashL.setVisibility(activeSide==1&&blink?View.VISIBLE:View.INVISIBLE);
-            flashR.setVisibility(activeSide==2&&blink?View.VISIBLE:View.INVISIBLE);
+            showDirection(activeSide,blink);
             boolean warning=!active&&(!camera||target==FLOAT&&!overlay.allowed||!trace.get("failure").isEmpty());
             mode.setTextColor(warning||test?(ink==WHITE?0xffffbd77:0xff995000):active?(ink==WHITE?SEA:0xff006556):soft);
             detail="●  "+detail;
@@ -401,7 +434,7 @@ public final class Main extends Panel {
             note="系统已变化，自动启动已关闭。请先在首页驻车复核，再到设备检测记录版本。";
         if(section==0&&!active&&failure.isEmpty()&&
             !changedBuild()&&info.isEmpty())
-            note="驻车测试   ·   点击车图切换视角";
+            note="点击扇形选侧   ·   点击车身切换视角";
         if(svc!=null&&svc.engine!=null&&svc.engine.repeated())note="画面采样持续重复，可能是静止场景。请核对实时性，异常时紧急停止。";
         text(liveNote,note);
     }
@@ -1181,7 +1214,7 @@ public final class Main extends Panel {
         lines(304,y,1260,62,value,23,fg,2);
     }
     private void makeReport(){
-        title(NAME[target]+"诊断","24款001补盲   /   v2.0.0   ·   "+Trace.now());
+        title(NAME[target]+"诊断","24款001补盲   /   v2.1.0   ·   "+Trace.now());
         label(620,29,454,64,"已定格   ·   请驻车拍下整屏",27,SEA,true);
         button(1094,23,286,74,"详细记录",26,this::moreReport);
         tone(button(1396,23,198,74,"返回",27,this::back),2);

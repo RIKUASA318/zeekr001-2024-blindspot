@@ -15,6 +15,8 @@ public class Flow {
         assert !all().contains("高级面板")&&!all().contains("设备检测")&&!all().contains("左后测试");
         assert all().contains("全屏后视")&&all().contains("打灯补盲");
         tap("◐");assert all().contains("◐  日间");
+        assert a.carView==0;tap("左后区域");assert a.section==1&&a.testSide==1;tap("首页");
+        tap("转向演示");assert all().contains("转向演示 · 左后");Handler.advance(2600);assert all().contains("转向演示 · 右后");
         tap("右后区域");assert a.section==1 && a.testSide==2;tap("首页");
         tap("影像");assert all().contains("悬浮窗设置");tap("选右后");assert a.testSide==2;tap("选左后");
         assert Main.useNight(0,0x23) && !Main.useNight(0,0x13);

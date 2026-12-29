@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>001补盲 · 2.0.0 演示</title>
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>001补盲 · 2.1.0 演示</title>
 <style>
 *{box-sizing:border-box}body{margin:0;--bg:#f2f6fb;--card:white;--fg:#16263a;--muted:#516781;--fill:#e6eef8;--accent:#1463cf;background:var(--bg);color:var(--fg);font:26px 'Noto Sans CJK SC',sans-serif}
 body.dark{--bg:#0e121a;--card:#192537;--fg:#f4f6fc;--muted:#acbdd2;--fill:#243247;--accent:#2468c6}
@@ -68,29 +68,54 @@ body.dark #pad{background:#101e30!important}body.dark #pad div{background:#23579
 #tools .rearbar button{flex:none;background:#142330ed;border:2px solid #6ce3c9;color:#fff}
 .slots,.toggles,.zones{display:grid;gap:18px;margin:20px 0 32px}.slots{grid-template-columns:repeat(3,1fr)}.slots button{width:46%;margin-top:22px}.toggles{grid-template-columns:1fr 1fr}.zones{grid-template-columns:repeat(5,1fr)}#tools .zones button{height:94px}.marked{background:#815325;color:white}button:disabled{opacity:.45}
 #stop{margin-right:0}#theme{margin-left:auto;width:312px}.car img{filter:drop-shadow(0 12px 9px #14294225)}
+body{--accent:#145fba;--fill:#e1edf9;--pick:#145fba}body.dark{--accent:#205fae;--pick:#90cbff}
+#stop{background:#fcebee}.dark #stop{background:#37252d}
+.car:not(.alt) #car{left:278px;top:-31px;width:260px;height:520px}
+.car .area{position:absolute;top:146px;width:280px;height:320px;padding:94px 0 0;margin:0;background:transparent center/contain no-repeat;font-size:25px;color:#1c537e}
+.car .left{left:12px}.car .right{left:524px}
+.car .area:hover{outline:none;filter:saturate(1.6)}.car .area:focus-visible{outline:3px solid var(--pick)}
+.dark .car .area{color:#c0e1ff}.car .area.lit{color:#603404}
+.car.alt .area{background:none!important;top:420px;height:80px;padding:0}
+.dots{top:497px}.dots i{background:var(--fill)}
+.row{border-top:2px solid var(--fill)}.row span{text-align:right}
+aside .pair button{background:var(--card);border:2px solid var(--fill);color:var(--muted);font-size:34px}
+aside .pair .on{color:var(--pick);background:var(--fill);border-color:var(--pick)}
+.hud .screen{overflow:hidden}
+#note{line-height:75px}
+footer{background:var(--card);padding:8px;border-radius:32px}
+footer button,footer button:last-child{position:relative;width:362px;background:transparent;color:var(--muted)}
+footer .on,footer button.on:last-child{background:var(--fill);color:var(--pick)}
+footer .on:after{content:"";position:absolute;bottom:9px;height:5px;border-radius:6px;width:56px;left:153px;background:var(--pick)}
+.car .area.left{background-image:url(../res/drawable-nodpi/fan_l_day.png)}
+.dark .car .area.left{background-image:url(../res/drawable-nodpi/fan_l_night.png)}
+body .car .area.left.lit{background-image:url(../res/drawable-nodpi/fan_l_lit.png)}
+.car .area.right{background-image:url(../res/drawable-nodpi/fan_r_day.png)}
+.dark .car .area.right{background-image:url(../res/drawable-nodpi/fan_r_night.png)}
+body .car .area.right.lit{background-image:url(../res/drawable-nodpi/fan_r_lit.png)}
 </style>
 <main><header></header>
 <article></article><div id="note">界面演示　 /　 相机待授权　 /　 悬浮窗待授权</div><footer></footer><div id="tools" hidden></div></main>
 <script>
 const pages=[
-['打灯补盲','随转向灯显示侧后方，双闪时隐藏','●  待授权 · 请检查设置','开启打灯联动','全屏后视'],
+['打灯补盲','随转向灯显示，双闪时自动收起','●  待授权 · 请检查设置','开启打灯联动','全屏后视'],
 ['环视影像','驻车测试 60 秒，可在调节页续时一次。','','开启测试画面','全屏后视','画面调节'],
-['抬头显示','蓝框表示设定位置，请避开车速与导航。','未选择投影屏幕','开启 HUD 投屏','选择 HUD 屏幕','投影校准'],
+['抬头显示','蓝框为投影，琥珀色为手动避让区。','未选择投影屏幕','开启 HUD 投屏','选择 HUD 屏幕','投影校准'],
 ['设备与权限','车机升级后，请重新检查权限和画面。','悬浮窗待授权','获取相机权限','悬浮窗权限','诊断（停止显示）']]
 let side=0
 let currentPage=0
 const themes=['跟随系统','日间','夜间']
 function show(i){
+ if(i!==currentPage)view=0
  currentPage=i
  document.querySelector('header').innerHTML=i===3?'<nav><button onclick="tools(1)">设备检测</button><button onclick="tools(2)">备份与更新</button><button onclick="explain()">高级面板</button></nav>'+themes.map((s,j)=>'<button onclick="theme('+j+')" class="'+(mode===j?'on':'')+'">'+s+'</button>').join(''):'<button id="stop" onclick="stopDemo()">紧急停止</button>'+(i===0?'<button style="width:240px" onclick="tools(4)">方案与安全</button><button style="width:220px" onclick="signalDemo()">转向演示</button>':'')+'<button id="theme" onclick="theme((mode+1)%3)">◐　'+themes[mode]+(mode===0?(media.matches?' · 夜':' · 日'):'')+'</button>'
- document.getElementById('note').textContent=i===0?'驻车测试演示　 ·　 点击车图切换视角':'界面演示　 /　 相机待授权　 /　 悬浮窗待授权'
+ document.getElementById('note').textContent=i===0?'点击扇形选侧　 ·　 点击车身切换视角':'界面演示　 /　 相机待授权　 /　 悬浮窗待授权'
 
 let [title,hint,state,...actions]=pages[i]
 const left=[
-'<aside class="car"><img id="car" onclick="flip()" src="'+cars[view]+'"><button class="area left" onclick="pick(0)">左后区域</button><button class="area right" onclick="pick(1)">右后区域</button><div class="dots"><i class="'+(view?'':'current')+'"></i><i class="'+(view?'current':'')+'"></i></div></aside>',
+`<aside class="car ${view?'alt':''}"><button class="area left" onclick="pick(0)">左后区域</button><button class="area right" onclick="pick(1)">右后区域</button><img id="car" role="button" tabindex="0" alt="切换车辆视角" onkeydown="if(event.key==='Enter')flip()" onclick="flip()" src="${cars[view]}"><div class="dots">${cars.map((_,i)=>'<i class="'+(i===view?'current':'')+'"></i>').join('')}</div></aside>`,
 '<aside><h2>测试方向</h2><div class="pair">'+['选左后','选右后'].map((s,j)=>'<button class="'+(j===side?'on':'')+'" onclick="pick('+j+')">'+s+'</button>').join('')+'</div><button style="width:48%" onclick="tools(0)">悬浮窗设置</button> <button style="width:48%" onclick="gestures()">手势指南</button></aside>',
 '<aside class="hud">示例　 /　 1024 × 576<div class="screen"><div></div></div><button onclick="project(1)">预览左侧</button><button onclick="project(0)">预览右侧</button></aside>',
-'<aside><h2>权限检查</h2>'+['相机','中控悬浮窗','应用版本'].map((s,j)=>'<div class="row"><b>'+s+'</b><span>'+(j===2?'v2.0.0':'待授权')+'</span></div>').join('')+'</aside>']
+'<aside><h2>权限检查</h2>'+['相机','中控悬浮窗','应用版本'].map((s,j)=>'<div class="row"><b>'+s+'</b><span>'+(j===2?'v2.1.0':'待授权')+'</span></div>').join('')+'</aside>']
 document.querySelector('article').innerHTML=left[i]+(i===0?'<section class="home"><h1>'+title+'</h1><p class="state">'+state+'</p><p>'+hint+'</p>':'<section><h1>'+title+'</h1><p>'+hint+'</p><p>'+(state||'当前选择　 /　 '+(side?'右后':'左后'))+'</p>')+actions.map(s=>'<button>'+s+'</button>').join('')+'</section>'
 if(i===2)project(hudSide===0)
 document.querySelector('footer').innerHTML=['首页','影像','HUD','设置'].map((s,j)=>'<button class="'+(j===i?'on':'')+'" onclick="'+(j<4?'show('+j+')':'explain()')+'">'+s+'</button>').join('')
@@ -121,11 +146,15 @@ function gestures(){
 }
 function explain(){document.getElementById('note').innerText='界面演示　 /　 此功能需在 Android 应用内使用'}
 const demo=document.getElementById('tools')
-const cars=['../res/drawable-nodpi/car.png','../res/drawable-nodpi/front.png']
+const cars=['../res/drawable-nodpi/overhead.png','../res/drawable-nodpi/car.png','../res/drawable-nodpi/front.png']
 let view=0,selected=[0,0,0,0,2,0],position=402
-function flip(){view^=1;show(0)}
+function flip(){view=(view+1)%3;show(0)}
 function project(l){
  hudSide=l?0:1
+ document.querySelectorAll('.hud button').forEach((el,i)=>el.classList.toggle('on',i===hudSide))
+ const panel=document.querySelector('.hud .screen')
+ panel.querySelectorAll('i').forEach(el=>el.remove())
+ zones.forEach((z,i)=>{if(z)panel.insertAdjacentHTML('afterbegin',`<i style="position:absolute;left:${i%5*20}%;top:${Math.floor(i/5)*100/3}%;width:20%;height:33.333%;background:#72502b;border:1px solid #213652"></i>`)})
  const p=hudSaved.pos[hudSaved.split?hudSide:1],w=.32*p[2],h=.45*p[2]
  Object.assign(document.querySelector('.screen div').style,{width:w+'%',height:h+'%',left:(100-w)*p[0]/100+'%',top:(100-h)*p[1]/100+'%'})
  document.querySelector('.hud').firstChild.textContent='示例　 /　 1024 × 576　 /　 '+(l?'左后':'右后')
@@ -175,13 +204,14 @@ const defaultZones=()=>Array.from({length:15},(_,i)=>i%5<2)
 let zones=defaultZones(),options=[false,false,false,false],slots=[],timer
 function signalDemo(){
  clearInterval(timer)
+ view=0;show(0)
  let tick=0
  const label=document.querySelector('.state')
  if(!label)return
  timer=setInterval(()=>{
  if(tick>=12||!label.isConnected){clearInterval(timer);show(currentPage);return}
  label.textContent='转向演示　'+(tick<6?'◀ 左后':'右后 ▶')
- label.style.opacity=tick%2?0.35:1
+ document.querySelectorAll(".area").forEach((el,j)=>el.classList.toggle("lit",tick%2===0&&j===(tick<6?0:1)))
  tick++
  },400)
 }
