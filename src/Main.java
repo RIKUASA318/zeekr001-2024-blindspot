@@ -93,7 +93,7 @@ public final class Main extends Panel {
         super.onResume();live=true;reload();
         if(firstResume){
             if(!store.getBoolean("intro_v2",false)){
-                dialogBuilder().setTitle("001补盲 2.0 · 驻车使用")
+                dialogBuilder().setTitle("001补盲 2.2 · 驻车使用")
                     .setMessage("① 设置中授权相机、悬浮窗，打开设备检测。\n② P 挡下测试左右画面。挡位不可用将暂停显示。\n③ HUD 默认关闭，确认副屏和避让区后再开启。\n④ 使用原厂环视前紧急停止。\n\n新增显示方案、离线报告和挡位保护。")
                     .setPositiveButton("知道了",(d,i)->store.edit().putBoolean("intro_v2",true).apply()).show();
             }
@@ -218,6 +218,11 @@ public final class Main extends Panel {
                 directions[i]=t;t.setGravity(Gravity.CENTER);t.setFocusable(true);
                 t.setOnClickListener(v->pickArea(side));
             }
+            if(carView==0){
+                ImageView shade=new ImageView(this);
+                shade.setImageResource(asset("ground"));
+                place(shade,296,112,380,600);
+            }
             ImageView car=new ImageView(this);
             car.setImageResource(asset(new String[]{"overhead","car","front"}[carView]));
             if(carView==0)place(car,356,143,260,520);else place(car,42,134,890,450);
@@ -237,7 +242,7 @@ public final class Main extends Panel {
                 int x=i==1?124:502;
                 boolean pick=testSide==i;
                 block(x,308,346,216,pick?surface:base,28,pick?accent:surface);
-                TextView hit=label(x,308,346,216,i==1?"选左后":"选右后",34,pick?(ink==WHITE?0xff90cbff:accent):soft,true);
+                TextView hit=label(x,308,346,216,i==1?"选左后":"选右后",34,pick?(ink==WHITE?0xff98ded6:accent):soft,true);
                 hit.setGravity(Gravity.CENTER);
                 hit.setFocusable(true);
                 hit.setOnClickListener(v->{selectTestSide(side);redraw();});
@@ -272,7 +277,7 @@ public final class Main extends Panel {
             for(int i=0;i<3;i++){
                 if(i>0)block(126,309+105*i,714,2,surface,1,0);
                 label(126,321+105*i,364,80,rows[i],29,ink,true);
-                TextView value=label(550,321+105*i,300,80,"v2.1.0",28,soft,false);
+                TextView value=label(550,321+105*i,300,80,"v2.2.0",28,soft,false);
                 value.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
                 if(i==0)cameraState=value;
                 if(i==1)overlayState=value;
@@ -299,25 +304,26 @@ public final class Main extends Panel {
     private void dashboard(){
         int theme=clamp(store.getInt("theme_mode",0),0,2);
         boolean night=useNight(theme,getResources().getConfiguration().uiMode);
-        ink=night?WHITE:0xff16263a;
-        soft=night?MUTED:0xff516781;
-        surface=night?0xff243247:0xffe1edf9;
-        base=night?0xff192537:0xffffffff;
-        accent=night?0xff205fae:0xff145fba;
-        page.setBackgroundColor(night?BG:0xfff2f6fb);
+        ink=night?WHITE:0xff19262b;
+        soft=night?MUTED:0xff54626a;
+        surface=night?0xff293439:0xffe5ebed;
+        base=night?0xff1c252a:0xffffffff;
+        accent=night?0xff32676e:0xff265e65;
+        page.setBackgroundColor(night?BG:0xfff2f5f5);
         String[] names={"跟随系统","日间","夜间"};
         if(section==3){
             key(78,40,238,"设备检测",()->studio(1));
-            key(330,40,286,"备份与更新",()->studio(2));
-            key(630,40,264,"高级面板",this::calibration);
+            key(330,40,264,"高级面板",this::calibration);
+            key(608,40,252,"更多设置",()->dialogBuilder().setTitle("更多设置")
+                .setItems(new String[]{"方案与安全","备份与更新"},(dialog,index)->studio(index==0?4:2))
+                .setNegativeButton("取消",null).show());
             for(int i=0;i<names.length;i++){
                 int choice=i;
                 paint(key(954+i*207,40,196,names[i],()->setThemeMode(choice)),theme==i);
             }
         }else{
             if(section==0){
-                key(338,40,236,"方案与安全",()->studio(4));
-                key(598,40,224,"转向演示",()->{
+                key(338,40,224,"转向演示",()->{
                     if(busy()){info="请先停止显示，再演示转向";return;}
                     if(carView!=0){carView=0;redraw();}
                     demoUntil=SystemClock.elapsedRealtime()+4800;
@@ -357,8 +363,10 @@ public final class Main extends Panel {
             int index=i;
             TextView nav=key(86+369*i,783,362,tabs[i],()->navigate(index));
             nav.setBackground(shape(i==section?surface:base,25,0));
-            nav.setTextColor(i==section?(night?0xff90cbff:accent):soft);
-            if(i==section)block(239+369*i,853,56,5,night?0xff90cbff:accent,3,0);
+            nav.setTextColor(i==section?(night?0xff98ded6:accent):soft);
+            ImageView symbol=new ImageView(this);
+            symbol.setImageResource(asset((night?"navn":"navd")+i));
+            place(symbol,181+369*i,807,36,36);
         }
 
         updateDashboard();
@@ -1214,7 +1222,7 @@ public final class Main extends Panel {
         lines(304,y,1260,62,value,23,fg,2);
     }
     private void makeReport(){
-        title(NAME[target]+"诊断","24款001补盲   /   v2.1.0   ·   "+Trace.now());
+        title(NAME[target]+"诊断","24款001补盲   /   v2.2.0   ·   "+Trace.now());
         label(620,29,454,64,"已定格   ·   请驻车拍下整屏",27,SEA,true);
         button(1094,23,286,74,"详细记录",26,this::moreReport);
         tone(button(1396,23,198,74,"返回",27,this::back),2);

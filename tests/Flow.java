@@ -21,7 +21,7 @@ public class Flow {
         tap("影像");assert all().contains("悬浮窗设置");tap("选右后");assert a.testSide==2;tap("选左后");
         assert Main.useNight(0,0x23) && !Main.useNight(0,0x13);
         assert Main.useNight(2,0x13) && !Main.useNight(1,0x23);
-        tap("设置");assert all().contains("设备检测")&&all().contains("备份与更新");
+        tap("设置");assert all().contains("设备检测")&&all().contains("更多设置")&&!all().contains("备份与更新");
         tap("夜间");assert a.page.bgColor==Panel.BG;
         tap("日间");assert a.page.bgColor!=Panel.BG;
         tap("跟随系统");tap("影像");assert a.section==1;
