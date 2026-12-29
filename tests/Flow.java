@@ -48,6 +48,11 @@ public class Flow {
     static void light(int code,long ms){Car.code=code;Handler.advance(ms);}
     public static void main(String[] args){
         init();assert a.target==FLOAT;
+        Hardware.prefs(a).edit().putInt("theme_mode",2).apply();
+        assert Panel.night(a) && a.dialogBuilder().style==1;
+        Hardware.prefs(a).edit().putInt("theme_mode",1).apply();
+        assert !Panel.night(a) && a.dialogBuilder().style==2;
+        Hardware.prefs(a).edit().putInt("theme_mode",0).apply();
         int[] lDraft=HUD_DEFAULT.clone();lDraft[2]=5;lDraft[6]=120;
         Hardware.savePair(a,HUD_DEFAULT,lDraft,true);
         assert Hardware.hudFor(a,1)[2]==5 && Hardware.hudFor(a,1)[6]==120;

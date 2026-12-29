@@ -253,7 +253,7 @@ stub("android.app.Service",'''public static int START_NOT_STICKY=2,STOP_FOREGROU
  public void startForeground(int id,Notification n,int... other){} public void stopForeground(int flags){}
 '''," extends android.content.Context")
 stub("android.app.AlertDialog",'''public interface Callback{void run(Object o,int i);}
- public static class Builder{ public Builder(Object c){} public Builder setTitle(String s){return this;}public Builder setMessage(String s){return this;}
+ public static class Builder{ public Builder(Object c){}public Builder(Object c,int theme){style=theme;}public int style; public Builder setTitle(String s){return this;}public Builder setMessage(String s){return this;}
  public Builder setItems(String[] a,Callback c){return this;}public Builder setPositiveButton(String s,Callback c){return this;}
  public Builder setNegativeButton(String s,Callback c){return this;}public void show(){}
  }''')
@@ -267,7 +267,7 @@ stub("android.app.Notification",'''public static class Builder{public Builder(Ob
  public Builder setOnlyAlertOnce(boolean b){return this;}public Builder setOngoing(boolean b){return this;}public Builder addAction(Action a){return this;}
  public Notification build(){return new Notification();}}
  public static class Action{public static class Builder{public Builder(int i,String s,PendingIntent p){}public Action build(){return new Action();}}}''')
-stub("android.R","public static class drawable{public static int ic_media_pause=1;}")
+stub("android.R","public static class style{public static int Theme_Material_Dialog_Alert=1,Theme_Material_Light_Dialog_Alert=2;}public static class drawable{public static int ic_media_pause=1;}")
 stub(app+"RearLauncher","public static void open(){RearActivity r=new RearActivity();r.onCreate(null);r.layoutStage(2560,1264);}")
 stub(app+"Guide","public int side,radius,fitMode;public float[] crop={0,0,1,1},strip={0,0,1,1};public Guide(android.content.Context c,int n){super(c);side=n;}public void setView(float[] c,int r){crop=c.clone();radius=r;}public void setView(float[] c,int r,float[] s,int f){crop=c.clone();strip=s==null?new float[]{0,0,1,1}:s.clone();fitMode=f;radius=r;}public void invalidate(){}"," extends android.view.View")
 stub(app+"Video",'''public static boolean fail,lastTesla;public static int current,lastFit,lastSide;public static int[] lastCenterL,lastCenterR,lastHudL,lastHudR;public int radius;public boolean teslaMode,forceRearTile8;public float[] crop={0,0,1,1};

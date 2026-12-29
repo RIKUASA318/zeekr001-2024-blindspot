@@ -208,7 +208,7 @@ public final class Main extends Panel {
             String[] rows={"相机","中控悬浮窗","应用版本"};
             for(int i=0;i<3;i++){
                 label(126,321+105*i,364,80,rows[i],29,ink,true);
-                TextView value=label(550,321+105*i,300,80,"v0.5.2",28,soft,false);
+                TextView value=label(550,321+105*i,300,80,"v0.5.3",28,soft,false);
                 if(i==0)cameraState=value;
                 if(i==1)overlayState=value;
             }
@@ -228,6 +228,7 @@ public final class Main extends Panel {
     }
     private void setThemeMode(int choice){
         store.edit().putInt("theme_mode",choice).apply();
+        if(DisplayService.running!=null)DisplayService.running.refreshTheme();
         redraw();
     }
     private void dashboard(){
@@ -249,8 +250,8 @@ public final class Main extends Panel {
                 paint(key(954+i*207,40,196,names[i],()->setThemeMode(choice)),theme==i);
             }
         }else{
-            TextView themeButton=key(1350,40,214,"◐  "+names[theme],()->setThemeMode((theme+1)%3));
-            themeButton.setContentDescription("切换主题，当前"+names[theme]);
+            TextView themeButton=key(1252,40,312,"◐  "+names[theme]+(theme==0?(night?" · 夜":" · 日"):""),()->setThemeMode((theme+1)%3));
+            themeButton.setContentDescription("切换主题，当前"+names[theme]+(night?"，夜间":"，日间"));
         }
         illustration();
         block(954,174,610,526,base,34,0);
@@ -742,7 +743,7 @@ public final class Main extends Panel {
                 Display d=list.get(i);
                 entries[i]=(d.getDisplayId()==current?"✓   ":"")+Hardware.detail(d)+(Hardware.matches(d)?"  (仪表)":"");
             }
-            new AlertDialog.Builder(this).setTitle("选择 HUD 副屏（点「HUD 调节」可独立微调宽/高/标签/鱼眼/裁切）").setItems(entries,(dlg,idx)->{
+            dialogBuilder().setTitle("选择 HUD 副屏（点「HUD 调节」可独立微调宽/高/标签/鱼眼/裁切）").setItems(entries,(dlg,idx)->{
                 Display d=list.get(idx);
                 Hardware.setHudDisplay(this,d.getDisplayId());
                 if(enableAfter)Hardware.setHudEnabled(this,true);
@@ -965,7 +966,7 @@ public final class Main extends Panel {
         requestTarget=target;
         if(denied&&!shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)){
             pendingCamera=false;trace.permissionError("C1","相机未授权，请在应用设置中允许");
-            new AlertDialog.Builder(this).setTitle("相机未授权").setMessage("请在本应用的系统权限页中开启相机。")
+            dialogBuilder().setTitle("相机未授权").setMessage("请在本应用的系统权限页中开启相机。")
                 .setPositiveButton("应用设置",(d,i)->appSettings()).setNegativeButton("返回",null).show();return;
         }
         try{requestPermissions(new String[]{Manifest.permission.CAMERA},51);}
@@ -1048,7 +1049,7 @@ public final class Main extends Panel {
             }
             String[] entries=new String[list.size()];
             for(int j=0;j<list.size();j++)entries[j]=(list.get(j).getDisplayId()==last?"✓   ":"")+Hardware.detail(list.get(j));
-            new AlertDialog.Builder(this).setTitle("手动选择 2560 × 536 仪表").setItems(entries,(dialog,index)->{
+            dialogBuilder().setTitle("手动选择 2560 × 536 仪表").setItems(entries,(dialog,index)->{
                 Display d=list.get(index);if(target!=DASH||!live||tab!=HOME||busy())return;
                 if(!Hardware.matches(d)){trace.error("D2","所选仪表已断开");return;}
                 store.edit().putInt("dashId",d.getDisplayId()).apply();info="所选仪表   "+Hardware.detail(d);
@@ -1109,7 +1110,7 @@ public final class Main extends Panel {
         lines(304,y,1260,62,value,23,fg,2);
     }
     private void makeReport(){
-        title(NAME[target]+"诊断","24款001补盲   /   v0.5.2   ·   "+Trace.now());
+        title(NAME[target]+"诊断","24款001补盲   /   v0.5.3   ·   "+Trace.now());
         label(620,29,454,64,"已定格   ·   请驻车拍下整屏",27,SEA,true);
         button(1094,23,286,74,"详细记录",26,this::moreReport);
         tone(button(1396,23,198,74,"返回",27,this::back),2);
@@ -1151,6 +1152,6 @@ public final class Main extends Panel {
           "\nINTERNAL_SYSTEM_WINDOW（未申请）    "+Hardware.permission(this,Hardware.ISW)+
           "\n相机    "+Hardware.cameras(this)+"\n\n屏幕    "+Hardware.screens(this);
         if(target==DASH)s+="\n取景    "+java.util.Arrays.toString(dash);
-        new AlertDialog.Builder(this).setTitle(NAME[target]+"  /  24款001补盲  ·  详细记录").setMessage(s).setPositiveButton("关闭",null).show();
+        dialogBuilder().setTitle(NAME[target]+"  /  24款001补盲  ·  详细记录").setMessage(s).setPositiveButton("关闭",null).show();
     }
 }

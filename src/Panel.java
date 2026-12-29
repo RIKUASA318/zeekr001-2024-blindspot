@@ -14,6 +14,12 @@ abstract class Panel extends Activity {
     static final int BG=0xff0e121a,CARD=0xff1a202c,CELL=0xff272f3d,LINE=0xff374151,
         WHITE=0xfff4f6fc,MUTED=0xffacbdd2,HOT=0xffffa066,SEA=0xff6ce3c9,RED=0xffff958a;
     boolean light;
+    static boolean night(android.content.Context c){
+        return Main.useNight(Hardware.prefs(c).getInt("theme_mode",0),c.getResources().getConfiguration().uiMode);
+    }
+    android.app.AlertDialog.Builder dialogBuilder(){
+        return new android.app.AlertDialog.Builder(this,night(this)?android.R.style.Theme_Material_Dialog_Alert:android.R.style.Theme_Material_Light_Dialog_Alert);
+    }
     int color(int v){
         if(!light)return v;
         return switch(v){

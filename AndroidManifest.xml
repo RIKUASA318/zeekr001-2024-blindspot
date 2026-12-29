@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.rikuasa318.zeekr001blindspot"
- android:versionCode="8" android:versionName="0.5.2">
+ android:versionCode="9" android:versionName="0.5.3">
  <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34"/>
  <uses-permission android:name="android.permission.CAMERA"/>
  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
@@ -15,7 +15,7 @@
  <application android:label="001补盲" android:icon="@drawable/icon" android:allowBackup="false" android:usesCleartextTraffic="false"
  android:theme="@android:style/Theme.Material.NoActionBar" android:hardwareAccelerated="true" android:resizeableActivity="true">
    <uses-library android:name="android.car" android:required="false"/>
-   <activity android:name="com.zeekrview.parked.Studio" android:exported="false" android:screenOrientation="sensorLandscape"/>
+   <activity android:name="com.zeekrview.parked.Studio" android:configChanges="uiMode" android:exported="false" android:screenOrientation="sensorLandscape"/>
    <receiver android:name="com.zeekrview.parked.Boot" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter></receiver>
    <activity android:name="com.zeekrview.parked.Main" android:configChanges="uiMode" android:exported="true" android:launchMode="singleTop" android:screenOrientation="sensorLandscape">
      <intent-filter>

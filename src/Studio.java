@@ -31,7 +31,7 @@ public final class Studio extends Panel {
     }
     private void leave(int next){
         Runnable go=()->{if(next<0)finish();else{loadDraft();tab=next;note="";redraw();}};
-        if(tab==3&&dirty())new AlertDialog.Builder(this).setMessage("放弃未保存的投影调整？")
+        if(tab==3&&dirty())dialogBuilder().setMessage("放弃未保存的投影调整？")
             .setNegativeButton("继续调整",null).setPositiveButton("放弃",(d,i)->go.run()).show();
         else go.run();
     }
@@ -54,12 +54,16 @@ public final class Studio extends Panel {
         loadDraft();left=getIntent().getBooleanExtra("left",false);
         if(b!=null&&b.containsKey("right")){tab=b.getInt("tab");left=b.getBoolean("left");split=b.getBoolean("split");right=b.getIntArray("right");other=b.getIntArray("other");}
     }
+    @Override public void onConfigurationChanged(android.content.res.Configuration c){
+        super.onConfigurationChanged(c);
+        if(prefs!=null&&prefs.getInt("theme_mode",0)==0)redraw();
+    }
     @Override protected void onResume(){super.onResume();if(scale>0)redraw();}
     void message(String s){note=s;if(footer!=null)text(footer,s);}
     void redraw(){
         if(scale<=0||isFinishing())return;
         page.removeAllViews();
-        light=!Main.useNight(prefs.getInt("theme_mode",0),getResources().getConfiguration().uiMode);
+        light=!night(this);
         page.setBackgroundColor(color(BG));
         button(64,36,210,82,"‹ 返回",29,()->leave(-1));
         String[] names={"悬浮窗","设备检测","备份与更新","投影校准"};
@@ -156,7 +160,7 @@ public final class Studio extends Panel {
             "。预设为 8295 / OS 7.2.5，环视 #8，后视 #3。能枚举摄像头不代表能取流。仅自动联动尝试读取挡位。";
     }
     void files(){
-        label(110,184,1350,70,"本地配置   /   001补盲  0.5.2",32,WHITE,true);
+        label(110,184,1350,70,"本地配置   /   001补盲  0.5.3",32,WHITE,true);
         button(110,283,675,90,"导出配置",28,()->document(true));
         button(824,283,675,90,"导入配置",28,()->{if(idle())document(false);});
         boolean hint=prefs.getBoolean("boot_hint",false);
@@ -166,7 +170,7 @@ public final class Studio extends Panel {
         });
         button(824,401,675,90,"清除本机诊断记录",26,()->{
             if(!idle())return;
-            new AlertDialog.Builder(this).setTitle("清除本机诊断记录？")
+            dialogBuilder().setTitle("清除本机诊断记录？")
                 .setMessage("仅删除应用保存的诊断和异常记录，不改变画面设置和权限。")
                 .setNegativeButton("取消",null).setPositiveButton("清除",(dialog,which)->{
                     if(!idle())return;
@@ -233,7 +237,7 @@ public final class Studio extends Panel {
                     Map<String,Object> values;
                     try(InputStream in=getContentResolver().openInputStream(uri)){values=SettingsFile.read(in);}
                     ui.post(()->{
-                        if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(this).setTitle("替换显示配置？")
+                        if(!isFinishing()&&!isDestroyed())dialogBuilder().setTitle("替换显示配置？")
                             .setMessage("将加载 "+values.size()+" 项设置。请先备份原配置。")
                             .setNegativeButton("取消",null).setPositiveButton("应用",(dialog,which)->{
                                 if(!idle())return;
@@ -244,7 +248,7 @@ public final class Studio extends Panel {
                                     if(v instanceof Integer i)e.putInt(k,i);
                                     if(v instanceof Float f)e.putFloat(k,f);
                                 });
-                                e.apply();loadDraft();note="已导入，请驻车复核画面方向与位置";redraw();
+                                e.apply();loadDraft();if(DisplayService.running!=null)DisplayService.running.refreshTheme();note="已导入，请驻车复核画面方向与位置";redraw();
                             }).show();
                     });
                 }
@@ -262,11 +266,11 @@ public final class Studio extends Panel {
         int w=Math.round(size.x*fit),h=Math.round(size.y*fit);
         int x=580-w/2,y=465-h/2;
         label(110,165,950,60,(real?"副屏 ":"示例 ")+size.x+" × "+size.y+"     "+(left?"左后":"右后")+(mirror?" · 左右镜像":"")+"    拖动定位 · 双指缩放",25,WHITE,true);
-        block(x,y,w,h,0xff142942,12,0);
-        block(x,y,Math.round(w*.4f),h,0xff77532b,10,0);
+        block(x,y,w,h,light?0xff142942:0xff101e30,12,0);
+        block(x,y,Math.round(w*.4f),h,light?0xff77532b:0xff583d23,10,0);
         int[] r=hudRect(size.x,size.y,cfg,mirror);
         View frame=new View(this);
-        frame.setBackground(shape(0xff307be0,9,0xff8bcaff));
+        frame.setBackground(shape(light?0xff307be0:0xff235796,9,light?0xff8bcaff:0xff77ace4));
         place(frame,x+Math.round(r[0]*fit),y+Math.round(r[1]*fit),Math.round(r[2]*fit),Math.round(r[3]*fit));
         View touch=new View(this);place(touch,x,y,w,h);
         touch.setOnTouchListener(new View.OnTouchListener(){
@@ -295,7 +299,7 @@ public final class Studio extends Panel {
         tone(button(1080,175,210,70,"左后",26,()->{left=true;redraw();}),left?4:0);
         tone(button(1310,175,210,70,"右后",26,()->{left=false;redraw();}),left?0:4);
         button(1080,255,440,70,split?"左右独立 · 点按合并":"左右联动 · 点按分开",25,()->{
-            if(split)new AlertDialog.Builder(this).setMessage("以右侧参数重新联动？左侧独立位置将被替换。")
+            if(split)dialogBuilder().setMessage("以右侧参数重新联动？左侧独立位置将被替换。")
                 .setNegativeButton("取消",null).setPositiveButton("联动",(dialog,i)->{split=false;redraw();}).show();
             else{other=right.clone();if(Hardware.hudLeftMirror(this))other[2]=100-other[2];split=true;redraw();}
         });

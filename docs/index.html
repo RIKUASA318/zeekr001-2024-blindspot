@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>001补盲 · 0.5.2 演示</title>
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>001补盲 · 0.5.3 演示</title>
 <style>
 *{box-sizing:border-box}body{margin:0;--bg:#f2f6fb;--card:white;--fg:#16263a;--muted:#516781;--fill:#e6eef8;--accent:#1463cf;background:var(--bg);color:var(--fg);font:26px 'Noto Sans CJK SC',sans-serif}
 body.dark{--bg:#0e121a;--card:#192537;--fg:#f4f6fc;--muted:#acbdd2;--fill:#243247;--accent:#2468c6}
@@ -40,7 +40,7 @@ nav{margin-right:auto;display:flex;gap:14px}nav button{width:243px}
 .hud .screen div{top:95px;left:335px;width:130px;height:103px}
 
 header{justify-content:flex-end;gap:13px;height:84px}
-header>button:only-child{width:214px}
+header>button:only-child{width:312px}
 footer button,footer button:last-child{width:359px}
 .car{position:relative;width:870px}
 .car img{position:absolute;left:-36px;top:-40px;width:890px;height:466px;cursor:pointer}
@@ -52,6 +52,7 @@ footer button,footer button:last-child{width:359px}
 .dark .home .state{color:#ffbd77}
 .home p:last-of-type{height:73px;font-size:25px}
 .home button{margin:12px 0 7px}
+body.dark #pad{background:linear-gradient(90deg,#583d23 40%,#101e30 40%)!important}body.dark #pad div{background:#235796!important;border-color:#77ace4!important}
 </style>
 <main><header></header>
 <article></article><div id="note">界面演示　 /　 相机待授权　 /　 悬浮窗待授权</div><footer></footer><div id="tools" hidden></div></main>
@@ -66,7 +67,7 @@ let currentPage=0
 const themes=['跟随系统','日间','夜间']
 function show(i){
  currentPage=i
- document.querySelector('header').innerHTML=i===3?'<nav><button onclick="tools(1)">设备检测</button><button onclick="tools(2)">备份与更新</button><button onclick="explain()">高级面板</button></nav>'+themes.map((s,j)=>'<button onclick="theme('+j+')" class="'+(mode===j?'on':'')+'">'+s+'</button>').join(''):'<button onclick="theme((mode+1)%3)">◐　'+themes[mode]+'</button>'
+ document.querySelector('header').innerHTML=i===3?'<nav><button onclick="tools(1)">设备检测</button><button onclick="tools(2)">备份与更新</button><button onclick="explain()">高级面板</button></nav>'+themes.map((s,j)=>'<button onclick="theme('+j+')" class="'+(mode===j?'on':'')+'">'+s+'</button>').join(''):'<button onclick="theme((mode+1)%3)">◐　'+themes[mode]+(mode===0?(media.matches?' · 夜':' · 日'):'')+'</button>'
  document.getElementById('note').textContent=i===0?'界面演示　 ·　 点击车图切换视角':'界面演示　 /　 相机待授权　 /　 悬浮窗待授权'
 
 let [title,hint,state,...actions]=pages[i]
@@ -74,7 +75,7 @@ const left=[
 '<aside class="car"><img id="car" onclick="flip()" src="'+cars[view]+'"><div class="dots"><i class="'+(view?'':'current')+'"></i><i class="'+(view?'current':'')+'"></i></div></aside>',
 '<aside><h2>测试方向</h2><div class="pair">'+['选左后','选右后'].map((s,j)=>'<button class="'+(j===side?'on':'')+'" onclick="side='+j+';show(1)">'+s+'</button>').join('')+'</div><button style="width:100%" onclick="tools(0)">悬浮窗设置</button></aside>',
 '<aside class="hud">示例　 /　 1024 × 576<div class="screen"><div></div></div><button onclick="project(1)">预览左侧</button><button onclick="project(0)">预览右侧</button></aside>',
-'<aside><h2>权限检查</h2>'+['相机','中控悬浮窗','应用版本'].map((s,j)=>'<div class="row"><b>'+s+'</b><span>'+(j===2?'v0.5.2':'待授权')+'</span></div>').join('')+'</aside>']
+'<aside><h2>权限检查</h2>'+['相机','中控悬浮窗','应用版本'].map((s,j)=>'<div class="row"><b>'+s+'</b><span>'+(j===2?'v0.5.3':'待授权')+'</span></div>').join('')+'</aside>']
 document.querySelector('article').innerHTML=left[i]+(i===0?'<section class="home"><h1>'+title+'</h1><p class="state">'+state+'</p><p>'+hint+'</p>':'<section><h1>'+title+'</h1><p>'+hint+'</p><p>'+(state||'当前选择　 /　 '+(side?'右后':'左后'))+'</p>')+actions.map(s=>'<button>'+s+'</button>').join('')+'</section>'
 document.querySelector('footer').innerHTML=['首页','影像','HUD','设置'].map((s,j)=>'<button class="'+(j===i?'on':'')+'" onclick="'+(j<4?'show('+j+')':'explain()')+'">'+s+'</button>').join('')
 document.querySelectorAll('section button').forEach(b=>b.onclick=()=>b.innerText==='查看影像'?show(1):b.innerText==='设备与权限'?show(3):b.innerText==='投影校准'?tools(3):explain())

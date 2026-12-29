@@ -271,15 +271,22 @@ public final class DisplayService extends Service implements Playback.Host {
             trace.error("W2","创建悬浮圆球 · "+Hardware.explain(ex));
         }
     }
+    void refreshTheme(){
+        if(ended)return;
+        styleFab();
+        if(root!=null)style();
+    }
     private void styleFab(){
         if(fabRoot==null||fab==null)return;
         int d=fab.size;
         if(fabCircle!=null){
             fabCircle.setTextSize(TypedValue.COMPLEX_UNIT_PX,Math.max(16f,d*.25f));
             GradientDrawable g=new GradientDrawable();
-            g.setColor(fab.locked?0xd9121a23:0xe6291b14);
+            boolean night=Panel.night(this);
+            fabCircle.setTextColor(night?Color.WHITE:0xff16263a);
+            g.setColor(night?(fab.locked?0xd9121a23:0xe6291b14):(fab.locked?0xf2f2f6fb:0xf2ffecd5));
             g.setCornerRadius(d*.5f);
-            g.setStroke(Math.max(2,d/24),fab.locked?0xcc6ce3c9:0xffffa066);
+            g.setStroke(Math.max(2,d/24),night?(fab.locked?0xcc6ce3c9:0xffffa066):(fab.locked?0xff006556:0xff994300));
             fabCircle.setBackground(g);
         }
         if(fabHandle!=null){
@@ -546,6 +553,7 @@ public final class DisplayService extends Service implements Playback.Host {
     }
     @Override public void onConfigurationChanged(Configuration c){
         super.onConfigurationChanged(c);
+        if(Hardware.prefs(this).getInt("theme_mode",0)==0)refreshTheme();
         if(!ended&&target==FLOAT&&box!=null){box=Hardware.box(windowContext);Preferences.position(this,box,side);sync(false);}
     }
     private TextView chip(String text,int gravity){return chipOn(root,text,gravity);}
@@ -597,6 +605,7 @@ public final class DisplayService extends Service implements Playback.Host {
             border.setBackground(bd);
         }
         boolean testing=isTestShowing();
+        boolean day=target==FLOAT&&!Panel.night(this);
         int tint=testing?0xffffae54:0xff71cbff;
         for(TextView t:new TextView[]{tagL,tagR,hudTagL,hudTagR})if(t!=null){
             boolean left=t==tagL||t==hudTagL;
@@ -609,9 +618,10 @@ public final class DisplayService extends Service implements Playback.Host {
             p.height=unit;p.width=(t==tagL||t==tagR)?Math.round(unit*2.85f):t==lock?2*unit:unit;
             p.setMargins(m,m,m,m);t.setLayoutParams(p);
             t.setTextSize(TypedValue.COMPLEX_UNIT_PX,unit*(t==close?.68f:.40f));
-            GradientDrawable g=new GradientDrawable();g.setColor(0xd9121a23);g.setCornerRadius(unit*.34f);
-            if(t==lock||t==corner)g.setStroke(Math.max(1,unit/20),0x996ce3c9);
-            else if(t==tagL||t==tagR)g.setStroke(Math.max(2,unit/18),tint);
+            GradientDrawable g=new GradientDrawable();g.setColor(day?0xf2f2f6fb:0xd9121a23);g.setCornerRadius(unit*.34f);
+            t.setTextColor(day?(testing&&(t==tagL||t==tagR)?0xff994300:0xff16263a):(testing&&(t==tagL||t==tagR)?tint:Color.WHITE));
+            if(t==lock||t==corner)g.setStroke(Math.max(1,unit/20),day?0xff006556:0x996ce3c9);
+            else if(t==tagL||t==tagR)g.setStroke(Math.max(2,unit/18),day?(testing?0xff994300:0xff1463cf):tint);
             t.setBackground(g);
         }
         styleHud();
