@@ -277,7 +277,7 @@ public final class Main extends Panel {
             for(int i=0;i<3;i++){
                 if(i>0)block(126,309+105*i,714,2,surface,1,0);
                 label(126,321+105*i,364,80,rows[i],29,ink,true);
-                TextView value=label(550,321+105*i,300,80,"v2.2.0",28,soft,false);
+                TextView value=label(550,321+105*i,300,80,"v2.2.1",28,soft,false);
                 value.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
                 if(i==0)cameraState=value;
                 if(i==1)overlayState=value;
@@ -1222,7 +1222,7 @@ public final class Main extends Panel {
         lines(304,y,1260,62,value,23,fg,2);
     }
     private void makeReport(){
-        title(NAME[target]+"诊断","24款001补盲   /   v2.2.0   ·   "+Trace.now());
+        title(NAME[target]+"诊断","24款001补盲   /   v2.2.1   ·   "+Trace.now());
         label(620,29,454,64,"已定格   ·   请驻车拍下整屏",27,SEA,true);
         button(1094,23,286,74,"详细记录",26,this::moreReport);
         tone(button(1396,23,198,74,"返回",27,this::back),2);

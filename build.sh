@@ -20,7 +20,7 @@ jar cf "$tmp/app.jar" -C "$tmp/classes" .
 d8 --min-api 28 --lib "$JAR" --output "$tmp/dex" "$tmp/app.jar"
 zip -qj "$tmp/main.apk" "$tmp/dex/classes.dex"
 zipalign -f 4 "$tmp/main.apk" "$tmp/aligned.apk"
-apk="$OUT/zeekr001-2024-blindspot-2.2.0.apk"
+apk="$OUT/zeekr001-2024-blindspot-2.2.1.apk"
 apksigner sign --key "$KEY" --cert "$CERT" --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false --out "$apk" "$tmp/aligned.apk"
 apksigner verify --verbose --print-certs "$apk"
 zipalign -c 4 "$apk"
