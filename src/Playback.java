@@ -213,7 +213,7 @@ final class Playback {
         if(closed||next<0||next>2)return;
         nextSummary=0;side=next;
         if(box!=null)host.labelSide(side);
-        if(video!=null){video.setSide(next);video.setView(host.crop(),host.radius());}
+        if(video!=null){video.selectView(next,host.crop());}
         if(chart!=null){chart.side=next;chart.setView(host.crop(),host.radius(),trace.target==Policy.DASH?null:Policy.stripCrop(Hardware.centerEffective(app,side==2),side==2),0);}
         if(box!=null)windowInfo();
     }

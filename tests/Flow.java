@@ -176,6 +176,15 @@ public class Flow {
         assert running.lock.visibility==View.GONE&&running.corner.visibility==View.GONE;
         assert running.tagL.visibility==View.VISIBLE&&running.tagR.visibility==View.GONE&&running.tagL.text.equals("◀ 左后");
         assert ((FrameLayout.LayoutParams)running.tagL.layout).gravity==(Gravity.TOP|Gravity.LEFT);
+        for(int pass=0;pass<1000;pass++){
+            int next=2-pass%2;
+            running.engine.select(next);
+            assert running.side==next&&Video.lastSide==next;
+            assert WindowManager.overlay==1&&Video.current==1;
+            assert (running.tagL.visibility==View.VISIBLE)==(next==1);
+            assert (running.tagR.visibility==View.VISIBLE)==(next==2);
+        }
+        System.out.println("PASS 1000 simulated selections with one mounted overlay and matching labels");
         assert running.lp.alpha==1f&&running.root.alpha==1f;
         light(0,400);assert WindowManager.overlay==1;light(1,250);assert WindowManager.overlay==1;
         light(0,920);quiet();light(2,300);assert WindowManager.overlay==1&&Video.current==1&&running.side==2;

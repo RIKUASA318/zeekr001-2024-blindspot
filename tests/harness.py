@@ -284,7 +284,7 @@ stub(app+"Video",'''public static boolean fail,lastTesla;public static int curre
  public int ratio,focus,zoom;public void rearZoom(int n){zoom=n;}public void layoutRear(int r,int f){ratio=r;focus=f;}
  public boolean toggleRearChannel(){forceRearTile8=!forceRearTile8;return forceRearTile8;}
  public void configureViews(int[] cL,int[] cR,int[] hL,int[] hR,int fit){lastCenterL=cL.clone();lastCenterR=cR.clone();lastHudL=hL.clone();lastHudR=hR.clone();lastFit=fit;}
- public void setView(float[] c,int r){crop=c.clone();radius=r;}public void setHudSurface(android.graphics.SurfaceTexture st,int w,int h){}public boolean ready(){return !fail;}public void setSide(int s){lastSide=s;}
+ public void setView(float[] c,int r){crop=c.clone();radius=r;}public void setHudSurface(android.graphics.SurfaceTexture st,int w,int h){}public boolean ready(){return !fail;}public void selectView(int s,float[] c){lastSide=s;crop=c.clone();}
  public String error(long t){return fail?"8 号未收到首帧":"";}public boolean repeated(){return false;}public String metrics(){return summary();}public String summary(){return fail?"取流中":"首帧 88 ms";}
 '''," extends android.view.View")
 stub(app+"Studio","")

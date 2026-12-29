@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>001补盲 · 3.1.0 演示</title>
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>001补盲 · 3.2.0 演示</title>
 <style>
 *{box-sizing:border-box}body{margin:0;--bg:#f2f5f5;--card:white;--fg:#19262b;--muted:#54626a;--fill:#e6eef8;--accent:#1463cf;background:var(--bg);color:var(--fg);font:26px 'Noto Sans CJK SC',sans-serif}
 body.dark{--bg:#0e121a;--card:#1c252a;--fg:#f4f6fc;--muted:#acbdd2;--fill:#293439;--accent:#2468c6}
@@ -87,19 +87,19 @@ footer{background:var(--card);padding:8px;border-radius:32px}
 footer button,footer button:last-child{position:relative;width:362px;background:transparent;color:var(--muted)}
 footer .on,footer button.on:last-child{background:var(--fill);color:var(--pick)}
 footer .on:after{content:"";position:absolute;bottom:9px;height:5px;border-radius:6px;width:56px;left:153px;background:var(--pick)}
-.car .area.left{background-image:url(../res/drawable-nodpi/fan_l_day.png)}
-.dark .car .area.left{background-image:url(../res/drawable-nodpi/fan_l_night.png)}
-body .car .area.left.lit{background-image:url(../res/drawable-nodpi/fan_l_lit.png)}
-.car .area.right{background-image:url(../res/drawable-nodpi/fan_r_day.png)}
-.dark .car .area.right{background-image:url(../res/drawable-nodpi/fan_r_night.png)}
-body .car .area.right.lit{background-image:url(../res/drawable-nodpi/fan_r_lit.png)}
+.car .area.left{background-image:url(../res/drawable-nodpi/fan_l_day.webp)}
+.dark .car .area.left{background-image:url(../res/drawable-nodpi/fan_l_night.webp)}
+body .car .area.left.lit{background-image:url(../res/drawable-nodpi/fan_l_lit.webp)}
+.car .area.right{background-image:url(../res/drawable-nodpi/fan_r_day.webp)}
+.dark .car .area.right{background-image:url(../res/drawable-nodpi/fan_r_night.webp)}
+body .car .area.right.lit{background-image:url(../res/drawable-nodpi/fan_r_lit.webp)}
 footer .on:after{display:none}
 footer svg{position:absolute;left:95px;top:24px;width:36px;height:36px;color:#526069}
 .dark footer svg{color:#b5c4cb}
 #more{background:var(--card);padding:32px;border:none;border-radius:32px}
 #more::backdrop{background:#09121b70}
 #more button{display:block;width:420px;margin:12px}
-.car:not(.alt):before{content:"";position:absolute;left:218px;top:-62px;width:380px;height:600px;background:url(../res/drawable-nodpi/ground.png) center/contain}
+.car:not(.alt):before{content:"";position:absolute;left:218px;top:-62px;width:380px;height:600px;background:url(../res/drawable-nodpi/ground.webp) center/contain}
 .car:not(.alt) #car{filter:none;object-fit:contain}
 .car:not(.alt) .area.left{clip-path:path("M249 5L4 195A310 310 0 0 0 249 315Z")}
 .car:not(.alt) .area.right{clip-path:path("M1 5L246 195A310 310 0 0 1 1 315Z")}
@@ -129,7 +129,7 @@ const left=[
 `<aside class="car ${view===1?'alt side':view===2?'alt front':''}"><button class="area left" onclick="pick(0)">左后区域</button><button class="area right" onclick="pick(1)">右后区域</button><img id="car" role="button" tabindex="0" alt="切换车辆视角" onkeydown="if(event.key==='Enter')flip()" onclick="flip()" src="${cars[view]}"><div class="dots">${cars.map((_,i)=>'<i class="'+(i===view?'current':'')+'"></i>').join('')}</div></aside>`,
 '<aside><h2>测试方向</h2><div class="pair">'+['选左后','选右后'].map((s,j)=>'<button class="'+(j===side?'on':'')+'" onclick="pick('+j+')">'+s+'</button>').join('')+'</div><button style="width:48%" onclick="tools(0)">悬浮窗设置</button> <button style="width:48%" onclick="gestures()">手势指南</button></aside>',
 '<aside class="hud">示例　 /　 1024 × 576<div class="screen"><div></div></div><button onclick="project(1)">预览左侧</button><button onclick="project(0)">预览右侧</button></aside>',
-'<aside><h2>权限检查</h2>'+['相机','中控悬浮窗','应用版本'].map((s,j)=>'<div class="row"><b>'+s+'</b><span>'+(j===2?'v3.1.0':'待授权')+'</span></div>').join('')+'</aside>']
+'<aside><h2>权限检查</h2>'+['相机','中控悬浮窗','应用版本'].map((s,j)=>'<div class="row"><b>'+s+'</b><span>'+(j===2?'v3.2.0':'待授权')+'</span></div>').join('')+'</aside>']
 document.querySelector('article').innerHTML=left[i]+(i===0?'<section class="home"><h1>'+title+'</h1><p class="state">'+state+'</p><p>'+hint+'</p>':'<section><h1>'+title+'</h1><p>'+hint+'</p><p>'+(state||'当前选择　 /　 '+(side?'右后':'左后'))+'</p>')+actions.map(s=>'<button>'+s+'</button>').join('')+'</section>'
 if(i===2)project(hudSide===0)
 const icons=['M3 10L12 3L21 10V20H15V14H9V20H3Z', 'M3 5H21V19H3ZM16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12', 'M2 16L4 5H20L22 16ZM7 20H17M8 12L12 9L16 12', 'M3 7H7M13 7H21M3 17H11M17 17H21M13 7A3 3 0 1 1 7 7A3 3 0 1 1 13 7M17 17A3 3 0 1 1 11 17A3 3 0 1 1 17 17']
@@ -161,7 +161,7 @@ function gestures(){
 }
 function explain(){document.getElementById('note').innerText='界面演示　 /　 此功能需在 Android 应用内使用'}
 const demo=document.getElementById('tools')
-const cars=['../res/drawable-nodpi/overhead.png','../res/drawable-nodpi/car.png','../res/drawable-nodpi/front.png']
+const cars=['../res/drawable-nodpi/overhead.webp','../res/drawable-nodpi/car.webp','../res/drawable-nodpi/front.webp']
 let view=0,selected=[0,0,0,0,2,0],position=402
 function flip(){view=(view+1)%3;show(0)}
 function project(l){

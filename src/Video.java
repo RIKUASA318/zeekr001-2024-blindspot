@@ -29,14 +29,37 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
     private static final float[] FULL_CROP = {0f, 0f, 1f, 1f};
     // Mirror blind-spot video feed horizontally in UV space so overlay boxes and text labels stay un-mirrored.
     private static final String VERTEX = """
+        precision highp float;
         attribute vec2 point;
+        uniform vec3 angles;
+        uniform float panelAspect;
+        uniform float aperture;
+        uniform float mirror;
+        uniform int fillMap;
+        uniform highp int fish;
+        uniform vec3 framing;
         uniform vec4 crop;
-        varying vec2 pos;
+        varying highp vec3 xyz;
         void main() {
             vec2 uv = vec2(point.x * .5 + .5, .5 - point.y * .5);
             vec2 cropped = mix(crop.xy, crop.zw, uv);
-            pos = vec2(1. - cropped.x, cropped.y) * 2. - 1.;
+            vec2 pos = vec2(1. - cropped.x, cropped.y) * 2. - 1.;
             gl_Position = vec4(point, 0., 1.);
+            vec2 inputRay = vec2(pos.x * mirror, pos.y);
+            if (fish == 0) {
+                xyz = vec3(inputRay, 1.);
+            } else {
+                vec3 a = cos(angles), b = sin(angles);
+                float span = abs(a.x*b.y*b.z + b.x*a.z) + abs(a.x*b.y*a.z - b.x*b.z) / panelAspect;
+                span *= max(1.,framing.z + max(abs(framing.x),abs(framing.y)));
+                float fit = .9995 * a.x * a.y / max(span,.000001);
+                vec2 focus = framing.xy * vec2(mirror,1.);
+                vec2 ray = (inputRay * framing.z + focus) * vec2(1., 1. / panelAspect) * (fillMap == 1 ? min(aperture,fit) : aperture);
+                vec2 rolled = vec2(a.z * ray.x - b.z * ray.y, b.z * ray.x + a.z * ray.y);
+                float y = a.y * rolled.y + b.y;
+                float z = -b.y * rolled.y + a.y;
+                xyz = vec3(a.x * rolled.x + b.x * z, y, -b.x * rolled.x + a.x * z);
+            }
         }
         """;
     private static final String FRAGMENT = """
@@ -44,34 +67,19 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
         precision highp float;
         uniform samplerExternalOES camera;
         uniform mat4 textureTransform;
-        uniform vec3 angles;
         uniform vec2 frameSize;
         uniform float panelAspect;
-        uniform float aperture;
-        uniform float mirror;
         uniform int tile;
-        uniform int fillMap;
-        uniform int fish;
+        uniform highp int fish;
         uniform vec3 framing;
-        varying vec2 pos;
+        varying highp vec3 xyz;
         void main() {
             vec2 uv;
-            vec2 point = vec2(pos.x * mirror, pos.y);
             if (fish == 0) {
                 float cameraAspect = frameSize.x / max(1., frameSize.y);
                 vec2 fitCrop = vec2(min(1., panelAspect / cameraAspect), min(1., cameraAspect / panelAspect));
-                uv = .5 + .5 * point * fitCrop * framing.z;
+                uv = .5 + .5 * xyz.xy * fitCrop * framing.z;
             } else {
-                vec3 a = cos(angles), b = sin(angles);
-                float span = abs(a.x*b.y*b.z + b.x*a.z) + abs(a.x*b.y*a.z - b.x*b.z) / panelAspect;
-                span *= max(1.,framing.z + max(abs(framing.x),abs(framing.y)));
-                float fit = .9995 * a.x * a.y / max(span,.000001);
-                vec2 focus = framing.xy * vec2(mirror,1.);
-                vec2 ray = (point * framing.z + focus) * vec2(1., 1. / panelAspect) * (fillMap == 1 ? min(aperture,fit) : aperture);
-                vec2 rolled = vec2(a.z * ray.x - b.z * ray.y, b.z * ray.x + a.z * ray.y);
-                float y = a.y * rolled.y + b.y;
-                float z = -b.y * rolled.y + a.y;
-                vec3 xyz = vec3(a.x * rolled.x + b.x * z, y, -b.x * rolled.x + a.x * z);
                 float r = length(xyz.xy);
                 float theta = atan(r, xyz.z);
                 if (theta >= 1.5707963) {
@@ -109,8 +117,16 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
     private int program, width, height, hudW, hudH, point;
     private long timestamp = Long.MIN_VALUE, rearTimestamp = Long.MIN_VALUE;
     private volatile long lastDraw, first, lastFrame, rearLastFrame;
-    private volatile int count, side;
-    private volatile long longestGap;
+    private volatile int count;
+    // One immutable selection for both outputs of the same frame.
+    private static final class Selection {
+        final int side; final float[] crop;
+        Selection(int side,float[] crop){this.side=side;this.crop=crop.clone();}
+    }
+    private volatile Selection selection;
+    private int frameSide;
+    private Selection consumed;
+    private volatile long longestGap,glReadyMs;
     private volatile Capture capture, rearCapture;
     private volatile boolean teslaMode, forceRearTile8;
     private volatile String rearTag = "";
@@ -121,7 +137,6 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
         hudCfgL = Policy.BASE_VIEW_DEFAULT.clone(),
         hudCfgR = Policy.BASE_VIEW_DEFAULT.clone();
     private volatile int hudFitMode;
-    private volatile float[] crop = {0f, 0f, 1f, 1f};
     private volatile boolean reportedAspect;
     Consumer<Float> onAspect;
     private final long startTime = SystemClock.elapsedRealtime();
@@ -133,13 +148,27 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
     Video(Context context, CameraManager cm, int side, int[] profile, Consumer<String> err) {
         super(context);
         sampling=Hardware.prefs(context).getBoolean("sample_frames",false);
-        manager = cm; status = err; this.side = side; this.profile = profile.clone();
+        manager = cm; status = err; selection = new Selection(side,FULL_CROP); this.profile = profile.clone();
         quad.put(new float[]{-1, -1, 1, -1, -1, 1, 1, 1}).position(0);
         setOpaque(true);
         setSurfaceTextureListener(this);
     }
 
-    void setSide(int value) { side = value; schedule(); }
+    void selectView(int value,float[] crop){
+        selection=new Selection(value,crop!=null&&crop.length==4?crop:FULL_CROP);
+        Handler h=gl;
+        if(h!=null&&!stopped.get()) {
+            h.removeCallbacks(redrawSelection);
+            h.post(redrawSelection);
+        }
+    }
+    private final Runnable redrawSelection=()->{
+        if(stopped.get())return;
+        if(consumed==selection)return;
+        gl.removeCallbacks(submit);
+        scheduled.set(false);
+        drawFrame();
+    };
     void setTeslaMode(boolean on) { teslaMode = on; schedule(); }
     private volatile float rearScale=1f;
     void rearZoom(int level){rearScale=100f/(100+10*Policy.clamp(level,0,2));schedule();}
@@ -160,7 +189,8 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
         hudFitMode = fitMode == 1 ? 1 : 0;
         schedule();
     }
-    void setView(float[] c, int r) { if (c != null && c.length == 4) crop = c.clone(); schedule(); }
+    void setView(float[] c, int r) { if(c==null||c.length!=4||java.util.Arrays.equals(c,selection.crop))return;
+        selection=new Selection(selection.side,c); schedule(); }
 
     void setHudSurface(SurfaceTexture st, int w, int h) {
         pendingHudSt = st; pendingHudW = w; pendingHudH = h;
@@ -226,20 +256,6 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
             if (!EGL14.eglMakeCurrent(eglDisplay, mainSurface, mainSurface, eglContext))
                 throw new IllegalStateException("eglMakeCurrent 失败");
 
-            int vertex = shader(GLES20.GL_VERTEX_SHADER, VERTEX);
-            int fragment = shader(GLES20.GL_FRAGMENT_SHADER, FRAGMENT);
-            program = GLES20.glCreateProgram();
-            GLES20.glAttachShader(program, vertex);
-            GLES20.glAttachShader(program, fragment);
-            GLES20.glLinkProgram(program);
-            int[] linked = new int[1];
-            GLES20.glGetProgramiv(program, GLES20.GL_LINK_STATUS, linked, 0);
-            GLES20.glDeleteShader(vertex);
-            GLES20.glDeleteShader(fragment);
-            if (linked[0] == 0) throw new IllegalStateException(GLES20.glGetProgramInfoLog(program));
-            bindUniforms();
-            point = GLES20.glGetAttribLocation(program, "point");
-
             GLES20.glGenTextures(N, names, 0);
             int type = GLES11Ext.GL_TEXTURE_EXTERNAL_OES;
             int countTex = teslaMode ? N : 1;
@@ -260,6 +276,23 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
             if(stopped.get())return;
             capture = new Capture(manager, status);
             capture.start(textures[0]);
+            // Frame callbacks run on this GL handler, never before the link completes.
+            int vertex = shader(GLES20.GL_VERTEX_SHADER, VERTEX);
+            int fragment = shader(GLES20.GL_FRAGMENT_SHADER, FRAGMENT);
+            program = GLES20.glCreateProgram();
+            GLES20.glAttachShader(program, vertex);
+            GLES20.glAttachShader(program, fragment);
+            GLES20.glLinkProgram(program);
+            int[] linked = new int[1];
+            GLES20.glGetProgramiv(program, GLES20.GL_LINK_STATUS, linked, 0);
+            GLES20.glDeleteShader(vertex);
+            GLES20.glDeleteShader(fragment);
+            if (linked[0] == 0) throw new IllegalStateException(GLES20.glGetProgramInfoLog(program));
+            bindUniforms();
+            glReadyMs=SystemClock.elapsedRealtime()-startTime;
+            point = GLES20.glGetAttribLocation(program, "point");
+
+            if(stopped.get())return;
             GLES20.glClearColor(.047f, .075f, .11f, 1f);
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
             present(mainSurface);
@@ -274,6 +307,7 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
                 } catch (RuntimeException ignored) { dropRear(); }
             }
         } catch (RuntimeException e) {
+            if(stopped.get())return;
             status.accept("GL 初始化 · " + Hardware.explain(e));
         }
     }
@@ -288,6 +322,7 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
                 boundHudSt = null;
             }
             if (st != null) {
+                if(st==boundHudSt&&hudW==w&&hudH==h)return;
                 hudW = w; hudH = h;
                 if (hudSurface == EGL14.EGL_NO_SURFACE) {
                     hudSurface = EGL14.eglCreateWindowSurface(eglDisplay, eglConfig, st, new int[]{EGL14.EGL_NONE}, 0);
@@ -295,8 +330,10 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
                 }
                 if(first!=0)drawFrame();
             }
-        } catch (RuntimeException ignored) {
+        } catch (RuntimeException failure) {
+            if(hudSurface!=EGL14.EGL_NO_SURFACE)EGL14.eglDestroySurface(eglDisplay,hudSurface);
             hudSurface = EGL14.EGL_NO_SURFACE; boundHudSt = null;
+            if(!stopped.get())status.accept("HUD 初始化失败 · "+Hardware.explain(failure));
         }
     }
 
@@ -304,6 +341,10 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
         if (stopped.get() || program == 0 || capture == null || mainSurface == EGL14.EGL_NO_SURFACE || width < 4 || height < 4) return;
         try {
             if (!EGL14.eglMakeCurrent(eglDisplay, mainSurface, mainSurface, eglContext)) throw new IllegalStateException("主画面绑定失败");
+            Selection frame=selection;
+            consumed=frame;
+            frameSide=frame.side;
+            float[] crop=frame.crop;
             lastDraw = SystemClock.elapsedRealtime();
             boolean changed = false;
             if (pending.getAndSet(false)) {
@@ -325,7 +366,7 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
                 reportedAspect = true;
                 float ta = size.getWidth() / Math.max(1f, size.getHeight() / 4f);
                 Consumer<Float> cb = onAspect;
-                if (cb != null) main.post(() -> cb.accept(ta));
+                if (cb != null) main.post(() -> {if(!stopped.get())cb.accept(ta);});
             }
             if (size == null || (lastFrame == 0 && !changed) || (!changed && lastDraw - lastFrame > MAX_FRAME_AGE_MS)) {
                 GLES20.glDisable(GLES20.GL_BLEND);
@@ -391,7 +432,7 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
         float baseAspect = fitMode == 1
             ? size.getWidth() / Math.max(1f, size.getHeight() / 4f)
             : (vw / spanBX) / Math.max(1f, vh / spanBY);
-        int dir = side;
+        int dir = frameSide;
         if (dir == 1 || dir == 2) {
             int[] vc = dir == 2 ? vcR : vcL;
             // Mirror cropX on the right side so horizontal shift is opposite between left and right.
@@ -455,7 +496,7 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
         if (label.equals(rearTag)) return;
         rearTag = label;
         Consumer<String> cb = onRearSource;
-        if (cb != null) main.post(() -> cb.accept(label));
+        if (cb != null) main.post(() -> {if(!stopped.get())cb.accept(label);});
     }
 
     // Tesla-style fullscreen layout: top ~60% streaming rearview (Camera 3 rectilinear or Camera 8 tile 1 fallback),
@@ -544,7 +585,7 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
         GLES20.glUniform1f(u_aperture, (float) Math.tan(Math.toRadians(50)));
         GLES20.glUniform1i(u_fillMap, a[0] == 0 || a[0] == 1008 && a[1] == 536 ? 1 : 0);
         GLES20.glUniform1i(u_fish, 1);
-        int dir = side;
+        int dir = frameSide;
         float cL = c[0], cT = c[1], cR = c[2], cB = c[3];
         float spanX = Math.max(.02f, cR - cL), spanY = Math.max(.02f, cB - cT);
         float fullW = vw / spanX, fullH = Math.max(1f, vh / spanY);
@@ -604,7 +645,7 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
     String metrics(){
         if(first==0)return "等待首帧";
         long span=lastFrame-first;
-        return (repeats>=4?"采样重复，请核对 · ":"")+"首帧 "+(first-startTime)+" ms · 均值 "+
+        return (repeats>=4?"采样重复，请核对 · ":"")+"首帧 "+(first-startTime)+" ms · GL 就绪 "+glReadyMs+" ms · 均值 "+
             (span<=0?"—":Long.toString(1000L*(count-1)/span))+" FPS · 最大间隔 "+longestGap+" ms";
     }
     String summary() {
@@ -615,9 +656,11 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
 
     void stop() {
         if (!stopped.compareAndSet(false, true)) return;
+        main.removeCallbacksAndMessages(null);
         setSurfaceTextureListener(null);
         Handler hdl = gl;
         if (hdl == null) return;
+        hdl.removeCallbacks(redrawSelection);
         hdl.removeCallbacks(submit);
         hdl.post(() -> {
             if (textures[0] != null) textures[0].setOnFrameAvailableListener(null);
@@ -647,6 +690,8 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
         } catch (RuntimeException ignored) {}
         boundHudSt = null; pendingHudSt = null;
         if (glThread != null) { glThread.quitSafely(); glThread = null; }
+        capture=null; rearCapture=null;
+        EGL14.eglReleaseThread();
         gl = null;
     }
 

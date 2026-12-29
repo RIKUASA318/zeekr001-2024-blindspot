@@ -36,6 +36,8 @@ final class Lamp implements Runnable {
         thread.start();work=new Handler(thread.getLooper());work.post(this);
     }
     volatile String gearState="未获取挡位，无法确认倒车避让";
+    // These reflection arguments are constant and only used by the sampling worker.
+    private final Object[] gearArgs={0x11400400,0},leftArgs={0x401B,0},rightArgs={0x401C,0};
     private Object gears;
     private Method gearRead;
     private boolean gearKnown; volatile boolean reversing=true;
@@ -44,7 +46,7 @@ final class Lamp implements Runnable {
         if(gears==null && car!=null && SystemClock.elapsedRealtime()>=retryGearAt)connectGear();
         if(gears==null)return true;
         try{
-            gear=(Integer)gearRead.invoke(gears,0x11400400,0);
+            gear=(Integer)gearRead.invoke(gears,gearArgs);
             if(gear!=1&&gear!=2&&gear!=4&&gear!=8){gearState="挡位未知";return true;}
             gearKnown=true;
             lastGear=SystemClock.elapsedRealtime();
@@ -83,7 +85,7 @@ final class Lamp implements Runnable {
     }
     private int get(int id)throws Exception{
         stage=id==0x401B?"getIntProperty 0x401B 区 0":"getIntProperty 0x401C 区 0";
-        Object value=read.invoke(manager,id,0);
+        Object value=read.invoke(manager,id==0x401B?leftArgs:rightArgs);
         if(!(value instanceof Integer))throw new IllegalArgumentException("灯态不是整数");
         return (Integer)value;
     }
