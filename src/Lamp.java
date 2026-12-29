@@ -26,7 +26,10 @@ final class Lamp implements Runnable {
         return gearState;
     }
     Lamp(Context c){this(c,false);}
-    Lamp(Context c,boolean gearOnly){
+    private final boolean parkedProbe;
+    Lamp(Context c,boolean gearOnly){this(c,gearOnly,false);}
+    Lamp(Context c,boolean gearOnly,boolean probe){
+        parkedProbe=probe;
         onlyGear=gearOnly;
         app=c.getApplicationContext();
         logic=new TurnLogic(Preferences.DELAYS[Preferences.value(c,"delay",3)]);
@@ -94,7 +97,7 @@ final class Lamp implements Runnable {
             if(SystemClock.elapsedRealtime()-at>500){denied=true;gearState="挡位读取超时，已暂停";}
             reversing=denied;
             if(onlyGear){if(!closed)work.postDelayed(this,80);return;}
-            if(reversing){
+            if(reversing||parkedProbe&&!safe(true)){
                 logic.sample(-1,-1,SystemClock.elapsedRealtime(),gearState);
                 if(!closed)work.postDelayed(this,160);
                 return;

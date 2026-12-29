@@ -12,19 +12,28 @@ final class TurnLogic {
     private boolean armed;
     private int raw=-1;
     private String why="等待首次读取",trail="",lastError="";
-    private int success,total,changes;
+    private int success,total,changes,observed;
+    synchronized boolean reviewReady(long now,boolean parked){
+        return parked && observed==15 && raw==0 && decision(now)==0 && now>=blockUntil && now-lastOn>=hold;
+    }
+    synchronized String reviewSteps(){
+        return "关灯"+mark(0)+"  左"+mark(1)+"  右"+mark(2)+"  双闪"+mark(3);
+    }
+    private String mark(int n){return (observed&(1<<n))==0?"○":"✓";}
     private final ArrayDeque<String> edges=new ArrayDeque<>();
     synchronized void sample(int l,int r,long at,String err){
         if(at<stamp)return;
-        if(stamp<0||at-stamp>TTL){shown=pending=0;armed=false;}
+        if(stamp<0||at-stamp>TTL){observed=0;shown=pending=0;armed=false;}
         stamp=at;total++;
         int v=(l==0||l==1)&&(r==0||r==1)&&err.isEmpty()?l+2*r:-1;
         if(v<0){
+            observed=0;
             pending=shown=0;armed=false;raw=-1;
             lastError=why=err.isEmpty()?"无效值 "+l+"/"+r:err;
             return;
         }
         success++;
+        observed|=1<<v;
         if(v!=raw){
             if(raw>=0)changes++;
             if(edges.size()==10)edges.removeFirst();

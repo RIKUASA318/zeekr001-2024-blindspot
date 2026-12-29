@@ -15,6 +15,15 @@ public class Flow {
         assert !all().contains("高级面板")&&!all().contains("设备检测")&&!all().contains("左后测试");
         assert all().contains("全屏后视")&&all().contains("打灯补盲");
         tap("◐");assert all().contains("◐  日间");
+        assert Main.inFan(125,221,false)&&Main.inFan(125,221,true)&&!Main.inFan(1,1,false)&&!Main.inFan(249,319,true);
+        TurnLogic check=new TurnLogic();
+        for(int n=0;n<4;n++)check.sample(n%2,n/2,n*100,"");
+        assert !check.reviewReady(300,true);
+        for(int n=4;n<=20;n++)check.sample(0,0,n*100,"");
+        assert check.reviewReady(2000,true)&&!check.reviewReady(2000,false)&&!check.reviewReady(2600,true);
+        check.sample(-1,-1,2050,"挡位无效");check.sample(0,0,2100,"");
+        assert !check.reviewReady(2100,true);
+        tap("转向演示");tap("紧急停止");assert !all().contains("转向演示 ·");
         assert a.carView==0;tap("左后区域");assert a.section==1&&a.testSide==1;tap("首页");
         tap("转向演示");assert all().contains("转向演示 · 左后");Handler.advance(2600);assert all().contains("转向演示 · 右后");
         tap("右后区域");assert a.section==1 && a.testSide==2;tap("首页");
@@ -39,6 +48,7 @@ public class Flow {
     static void tap(String key){
         redraw();
         for(View v:a.page.children){
+            if(key.equals(v.description)&&v.click!=null){v.performClick();redraw();return;}
             if(v instanceof TextView t&&t.click!=null&&t.enabled&&t.visibility==0&&t.text.trim().startsWith(key)){
                 t.click.onClick(t);redraw();return;
             }

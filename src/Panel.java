@@ -11,9 +11,17 @@ import android.widget.*;
 
 /** Fill the visible landscape content area after the OEM bars have taken their space. */
 abstract class Panel extends Activity {
-    static final int BG=0xff0e121a,CARD=0xff1a202c,CELL=0xff272f3d,LINE=0xff374151,
+    static final int BG=0xff0e121a,CARD=0xff1c252a,CELL=0xff293439,LINE=0xff374151,
         WHITE=0xfff4f6fc,MUTED=0xffacbdd2,HOT=0xffffa066,SEA=0xff6ce3c9,RED=0xffff958a;
     boolean light;
+    private String installedVersion;
+    String appVersion(){
+        if(installedVersion==null){
+            try{installedVersion=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}
+            catch(Exception ignored){installedVersion="—";}
+        }
+        return installedVersion==null?"—":installedVersion;
+    }
     static boolean night(android.content.Context c){
         return Main.useNight(Hardware.prefs(c).getInt("theme_mode",0),c.getResources().getConfiguration().uiMode);
     }
@@ -23,11 +31,11 @@ abstract class Panel extends Activity {
     int color(int v){
         if(!light)return v;
         return switch(v){
-            case BG -> 0xfff2f6fb;
-            case WHITE -> 0xff16263a;
-            case MUTED,0x99acbdd2 -> 0xff516781;
+            case BG -> 0xfff2f5f5;
+            case WHITE -> 0xff19262b;
+            case MUTED,0x99acbdd2 -> 0xff54626a;
             case CARD,0xff0d141e,0xff151b26 -> 0xffffffff;
-            case CELL -> 0xffe6eef8;
+            case CELL -> 0xffe5ebed;
             case LINE -> 0xffc7d6e6;
             case HOT -> 0xff994300;
             case SEA -> 0xff006556;
@@ -86,7 +94,7 @@ abstract class Panel extends Activity {
         if(Integer.valueOf(i).equals(t.getTag()))return;
         int fg=new int[]{WHITE,HOT,BG,RED,SEA}[i],bg=new int[]{CELL,0xff492e24,HOT,0xff492629,0xff173934}[i];
         int edge=i==1?0xffbd6534:i==3?0xff965452:i==4?0xff34746b:i==2?HOT:LINE;
-        t.setTag(i);t.setTextColor(color(fg));t.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33ffffff),shape(bg,16,edge),null));
+        t.setTag(i);t.setTextColor(color(fg));t.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33ffffff),shape(bg,22,edge),null));
     }
     void enable(TextView t,boolean yes){t.setEnabled(yes);t.setAlpha(yes?1f:.43f);}
     void text(TextView t,String s){if(!TextUtils.equals(t.getText(),s))t.setText(s);}

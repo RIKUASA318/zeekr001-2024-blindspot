@@ -67,7 +67,7 @@ stub("android.content.Intent",'''public Class<?> target;
     public boolean getBooleanExtra(String k,boolean d){return (boolean)data.getOrDefault(k,d);}
 ''')
 stub("android.content.pm.PackageManager",'''public static int GET_PERMISSIONS=1,PERMISSION_GRANTED=0;
-    public static class PackageInfo{public String[] requestedPermissions={"android.permission.SYSTEM_ALERT_WINDOW","android.permission.INTERNAL_SYSTEM_WINDOW"};}
+    public static class PackageInfo{public String versionName="sample";public String[] requestedPermissions={"android.permission.SYSTEM_ALERT_WINDOW","android.permission.INTERNAL_SYSTEM_WINDOW"};}
     public PackageInfo getPackageInfo(String pkg,int f){return new PackageInfo();}
     public PermissionInfo getPermissionInfo(String key,int f){return new PermissionInfo();}''')
 stub("android.content.pm.PermissionInfo","public int getProtection(){return 2;}")
@@ -154,14 +154,14 @@ stub("android.view.View",'''public static int VISIBLE=0,INVISIBLE=4,GONE=8;publi
  public int getWidth(){return 1640;}public int getHeight(){return 900;}
  public boolean isShown(){return visible&&visibility==0;}public boolean isAttachedToWindow(){return true;}
  public int getWindowVisibility(){return visible?0:4;} public void getLocationOnScreen(int[] xy){}
- public void setPadding(int a,int b,int c,int d){}public void setContentDescription(String s){}
+ public void setPadding(int a,int b,int c,int d){}public String description; public void setContentDescription(String s){description=s;}
  public View animate(){return this;}public View alpha(float f){return this;}public View setDuration(long n){return this;}public void start(){}
  public void post(Runnable r){r.run();}
  public void setLayoutParams(Object p){layout=p;}public Object getLayoutParams(){return layout;}
  public interface OnTouchListener {boolean onTouch(View v,MotionEvent e);}
  public interface OnClickListener {void onClick(View v);}
  public interface OnLayoutChangeListener{void onLayoutChange(View v,int i,int j,int k,int l,int a,int b,int c,int d);}
- public OnClickListener click;public OnLayoutChangeListener layoutListener;public void setOnClickListener(OnClickListener c){click=c;}public void setOnTouchListener(OnTouchListener t){}
+ public boolean performClick(){if(click!=null)click.onClick(this);return click!=null;} public OnClickListener click;public OnLayoutChangeListener layoutListener;public void setOnClickListener(OnClickListener c){click=c;}public void setOnTouchListener(OnTouchListener t){}
  public void addOnLayoutChangeListener(OnLayoutChangeListener l){layoutListener=l;}
 ''')
 stub("android.view.TextureView",'''public SurfaceTextureListener listener;public boolean opaque=true;
@@ -196,7 +196,9 @@ stub("android.widget.TextView",'''public String text=""; public int font,rows=1,
  public void setIncludeFontPadding(boolean b){}public void setGravity(int g){}public void setSingleLine(boolean b){}
  public void setEllipsize(int i){}public void setMaxLines(int n){rows=n;}public void setLineSpacing(float a,float b){}
 '''," extends android.view.View")
-stub("android.widget.ImageView","public ImageView(android.content.Context c){super(c);} public void setImageResource(int i){}"," extends android.view.View")
+stub("android.graphics.ColorMatrix","public void setScale(float a,float b,float c,float d){}")
+stub("android.graphics.ColorMatrixColorFilter","public ColorMatrixColorFilter(ColorMatrix m){}")
+stub("android.widget.ImageView","public ImageView(android.content.Context c){super(c);} public void setImageResource(int i){} public void setColorFilter(Object o){}"," extends android.view.View")
 stub("android.widget.SeekBar",'''public SeekBar(android.content.Context c){super(c);}
  public interface OnSeekBarChangeListener{void onProgressChanged(SeekBar s,int i,boolean b);void onStartTrackingTouch(SeekBar s);void onStopTrackingTouch(SeekBar s);}
  public void setOnSeekBarChangeListener(OnSeekBarChangeListener l){}public void setMax(int i){}public void setProgress(int i){}

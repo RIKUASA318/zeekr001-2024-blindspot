@@ -250,7 +250,7 @@ public final class DisplayService extends Service implements Playback.Host {
         tagR=chip(SIDE[2]+" ▶",Gravity.TOP|Gravity.RIGHT);tagR.setTypeface(Typeface.DEFAULT_BOLD);
         if(Hardware.hudEnabled(this))openHud();
         if(Hardware.prefs(this).getBoolean("fade",false))
-            for(TextView t:new TextView[]{lock,corner,close})if(t!=null){t.setAlpha(.65f);t.animate().alpha(1f).setDuration(120).start();}
+            for(TextView t:new TextView[]{tagL,tagR,lock,corner,close})if(t!=null){t.setAlpha(.78f);t.animate().alpha(1f).setDuration(120).start();}
         labelSide(side);return root;
     }
     boolean isTestShowing(){return !ended&&!teslaOpen&&(testMode||testOverride);}
@@ -681,13 +681,13 @@ public final class DisplayService extends Service implements Playback.Host {
         int m=Math.max(unit/6,r/3);
         for(TextView t:new TextView[]{tagL,tagR,lock,corner,close})if(t!=null){
             FrameLayout.LayoutParams p=(FrameLayout.LayoutParams)t.getLayoutParams();
-            p.height=unit;p.width=(t==tagL||t==tagR)?Math.round(unit*2.85f):t==lock?2*unit:unit;
+            p.height=unit;p.width=(t==tagL||t==tagR)?Math.round(unit*(!testing&&Preferences.value(this,"style",2)==1?1.2f:2.85f)):t==lock?2*unit:unit;
             p.setMargins(m,m,m,m);t.setLayoutParams(p);
             t.setTextSize(TypedValue.COMPLEX_UNIT_PX,unit*(t==close?.68f:.40f));
-            GradientDrawable g=new GradientDrawable();g.setColor(day?0xf2f2f6fb:0xd9121a23);g.setCornerRadius(unit*.34f);
+            GradientDrawable g=new GradientDrawable();g.setColor(day?0xf5f2f5f5:0xe5182126);g.setCornerRadius(unit*((t==tagL||t==tagR)?.5f:.34f));
             t.setTextColor(day?(testing&&(t==tagL||t==tagR)?0xff994300:0xff16263a):(testing&&(t==tagL||t==tagR)?tint:Color.WHITE));
             if(t==lock||t==corner)g.setStroke(Math.max(1,unit/20),day?0xff006556:0x996ce3c9);
-            else if(t==tagL||t==tagR)g.setStroke(Math.max(2,unit/18),day?(testing?0xff994300:0xff1463cf):tint);
+            else if(t==tagL||t==tagR)g.setStroke(Math.max(2,unit/18),day?(testing?0xff994300:0xff265e65):testing?tint:0xff98ded6);
             t.setBackground(g);
         }
         styleHud();

@@ -68,7 +68,7 @@ public final class Studio extends Panel {
         page.setBackgroundColor(color(BG));
         button(64,36,210,82,"‹ 返回",29,()->leave(-1));
         String[] names={"悬浮窗","设备检测","备份与更新","投影校准","方案与安全"};
-        for(int i=0;i<4;i++){
+        for(int i=0;i<names.length;i++){
             int index=i;
             tone(button(302+i*258,36,244,82,names[i],27,()->{if(index!=tab)leave(index);}),i==tab||i==4&&tab==5?4:0);
         }
@@ -124,7 +124,8 @@ public final class Studio extends Panel {
         public void run(){
             if(tab!=1||isFinishing()||isDestroyed())return;
             if(probe!=null&&SystemClock.elapsedRealtime()>=probeUntil){
-                lastProbe=probe.status()+" · "+probe.logic.counts();
+                reviewed=probe.logic.reviewReady(SystemClock.elapsedRealtime(),probe.safe(true));
+                lastProbe=probe.status()+" · "+probe.logic.reviewSteps()+(reviewed?" · 信号已核对":" · 未完成，请重新自检");
                 stopProbe();message("自检结束 · "+lastProbe+"。仍需单独确认实拍方向和原厂影像。");
             }
             for(int i=0;i<3;i++)if(values[i]!=null)text(values[i],reading(i));
@@ -135,24 +136,25 @@ public final class Studio extends Panel {
     private Lamp probe;
     private long probeUntil;
     private String lastProbe="";
+    private boolean reviewed;
     private void stopProbe(){
         if(probe!=null){probe.close();probe=null;}
     }
     private void selfCheck(){
-        stopProbe();lastProbe="";
+        stopProbe();lastProbe="";reviewed=false;
         if(DisplayService.running==null&&DisplayService.waiting<0){
-            probeUntil=SystemClock.elapsedRealtime()+10000;
-            probe=new Lamp(this);
+            probeUntil=SystemClock.elapsedRealtime()+20000;
+            probe=new Lamp(this,false,true);
         }
         redraw();
-        if(probe!=null)message("只读检测 10 秒 · 保持驻车，可依次试左右灯和双闪。本次检测不启动相机。");
+        if(probe!=null)message("只读检测 20 秒 · P 挡依次试左灯、右灯、双闪，最后关灯至少 2 秒。不启动相机。");
     }
     @Override protected void onPause(){stopProbe();ui.removeCallbacks(poll);super.onPause();}
     private String reading(int i){
         DisplayService f=DisplayService.running;
         Playback p=f==null?null:f.engine;
         Lamp l=p==null?null:p.lamp;
-        if(probe!=null&&i<2)return i==1?probe.status():probe.logic.state(SystemClock.elapsedRealtime())+"   "+probe.logic.counts();
+        if(probe!=null&&i<2)return i==1?probe.status():probe.logic.reviewSteps()+"   剩余 "+Math.max(0,(probeUntil-SystemClock.elapsedRealtime()+999)/1000)+" 秒";
         if(i==0)return l==null?"未监听，请先在首页启动联动":p.signal()+"   "+l.logic.counts();
         if(i==1){Lamp g=l==null&&p!=null?p.guard:l;return g==null?"启动联动或测试后读取，未知时暂停":g.status();}
         if(p==null)return "未取流，请驻车分别核实左后、右后和后视方向";
@@ -182,6 +184,9 @@ public final class Studio extends Panel {
             if(!Hardware.camera(this)||!new Hardware.Overlay(this).allowed||!Hardware.cameras(this).startsWith("已列出 8 号")){
                 message("请先核对权限及 8 号环视是否可见");return;
             }
+            if(Hardware.needsReview(this)&&(!reviewed||probe!=null)){
+                message("系统变化，请先完成一键自检。保持 P 挡，试左右灯和双闪，最后关灯。");return;
+            }
             dialogBuilder().setTitle("记录当前系统构建？")
                 .setMessage("请先驻车核对左右方向、双闪收起、倒车避让及原车影像。此记录仅代表手动确认，无法证明兼容。")
                 .setNegativeButton("取消",null).setPositiveButton("已核对",(dialog,which)->{
@@ -193,7 +198,7 @@ public final class Studio extends Panel {
             "。上次记录 "+prefs.getString("checked_display","—")+"   "+prefs.getString("checked_time","—")+"\n请核对环视 #8、后视 #3 和副屏。枚举成功不代表能取流。";
     }
     void files(){
-        label(110,184,900,70,"本地配置   /   001补盲  2.2.2 候选版",32,WHITE,true);
+        label(110,184,900,70,"本地配置   /   001补盲  "+appVersion()+" 候选版",32,WHITE,true);
         if(ConfigStore.available(prefs))button(1020,180,479,80,"恢复导入前配置",25,()->{
             if(!idle())return;
             dialogBuilder().setTitle("恢复上次导入前的配置？")
@@ -341,7 +346,7 @@ public final class Studio extends Panel {
         if(note.isEmpty())note="采样仅比较本地主画面中央小块，静止场景也可能触发提示，不保存图像。柔光和隐藏标签不影响测试标识。";
     }
     private void intro(){
-        dialogBuilder().setTitle("001补盲 2.0 · 驻车指南")
+        dialogBuilder().setTitle("001补盲 "+appVersion()+" · 驻车指南")
             .setMessage("1   授权相机和悬浮窗，打开设备检测。\n2   确认 P 挡后测试左右方向。挡位不可用时暂停显示。\n3   按需开启 HUD，先确认副屏并标记原厂信息区域。\n4   使用原厂环视前紧急停止。\n\n新版增加三套显示方案、挡位保护和离线报告。")
             .setPositiveButton("知道了",null).show();
     }
@@ -370,11 +375,14 @@ public final class Studio extends Panel {
         DisplayService f=DisplayService.running;
         Playback p=f==null?null:f.engine;
         Lamp g=p==null?null:p.auto?p.lamp:p.guard;
-        return "001 2.2.2   最近自检 "+lastProbe+"\nAndroid API "+Build.VERSION.SDK_INT+"\n相机权限 "+Hardware.camera(this)+
+        return "001 "+appVersion()+"   最近自检 "+lastProbe+"\nAndroid API "+Build.VERSION.SDK_INT+"\n相机权限 "+Hardware.camera(this)+
             "\n悬浮权限 "+new Hardware.Overlay(this).allowed+"\n需复核 "+Hardware.needsReview(this)+
             "\nHUD 启用 "+Hardware.hudEnabled(this)+"\n有实时画面 "+(p!=null&&p.hasImage())+
             "\n有效非倒挡 "+(g!=null&&g.safe(false))+"\n灯态 "+(p!=null&&p.lamp!=null?p.lamp.logic.counts():"未监听")+
             "\n性能 "+(p==null?"未取流":p.metrics())+"\n最近异常代码 "+new Trace(this,FLOAT).get("last").split(" ",2)[0].replaceAll("[^A-Z0-9-]","");
+    }
+    private android.graphics.drawable.GradientDrawable hudFrame(boolean conflict){
+        return shape(conflict?0xffae3943:light?0xff307be0:0xff235796,9,conflict?0xffffb8ad:0xff8bcaff);
     }
     private void calibrate(){
         Display d=Hardware.findDisplay(this,Hardware.hudDisplay(this));
@@ -392,15 +400,18 @@ public final class Studio extends Panel {
             block(x+i%5*w/5,y+i/5*h/3,Math.max(1,w/5-1),Math.max(1,h/3-1),light?0xff77532b:0xff583d23,4,0);
         int[] r=hudRect(size.x,size.y,cfg,mirror);
         View frame=new View(this);
-        frame.setBackground(shape(light?0xff307be0:0xff235796,9,light?0xff8bcaff:0xff77ace4));
+        int avoid=mask();
+        frame.setBackground(hudFrame(Policy.overlaps(avoid,size.x,size.y,r)));
         place(frame,x+Math.round(r[0]*fit),y+Math.round(r[1]*fit),Math.round(r[2]*fit),Math.round(r[3]*fit));
         View touch=new View(this);place(touch,x,y,w,h);
         touch.setOnTouchListener(new View.OnTouchListener(){
             float startX,startY,span;
-            int bx,by,zoom;
+            int bx,by,zoom,initialScale;
+            boolean conflict=Policy.overlaps(avoid,size.x,size.y,r);
             public boolean onTouch(View v,MotionEvent e){
                 int a=e.getActionMasked();
-                if(a==MotionEvent.ACTION_DOWN){startX=e.getX();startY=e.getY();bx=cfg[2];by=cfg[3];span=0;}
+                if(a==MotionEvent.ACTION_DOWN){initialScale=cfg[6];startX=e.getX();startY=e.getY();bx=cfg[2];by=cfg[3];span=0;}
+                if(a==MotionEvent.ACTION_CANCEL){cfg[2]=bx;cfg[3]=by;cfg[6]=initialScale;redraw();return true;}
                 if(e.getPointerCount()==2){
                     float distance=(float)Math.hypot(e.getX(0)-e.getX(1),e.getY(0)-e.getY(1));
                     if(span==0){span=Math.max(1,distance);zoom=cfg[6];}
@@ -410,6 +421,8 @@ public final class Studio extends Panel {
                     setHud(cfg,3,by+Math.round(100*(e.getY()-startY)/Math.max(1,px((size.y-r[3])*fit))));
                 }
                 int[] rect=hudRect(size.x,size.y,cfg,mirror);
+                boolean hit=Policy.overlaps(avoid,size.x,size.y,rect);
+                if(hit!=conflict){conflict=hit;frame.setBackground(hudFrame(hit));}
                 FrameLayout.LayoutParams lp=(FrameLayout.LayoutParams)frame.getLayoutParams();
                 lp.width=px(rect[2]*fit);lp.height=px(rect[3]*fit);
                 lp.leftMargin=dx+px(x+rect[0]*fit);lp.topMargin=dy+px(y+rect[1]*fit);frame.setLayoutParams(lp);

@@ -83,6 +83,7 @@ public final class Main extends Panel {
     }
     private boolean firstResume=true;
     void emergency(){
+        demoUntil=0;
         pendingCamera=pendingTest=pendingTesla=false;
         DisplayService.emergency(this);
         info="已紧急停止，打开应用时联动已关闭";
@@ -93,7 +94,7 @@ public final class Main extends Panel {
         super.onResume();live=true;reload();
         if(firstResume){
             if(!store.getBoolean("intro_v2",false)){
-                dialogBuilder().setTitle("001补盲 2.2 · 驻车使用")
+                dialogBuilder().setTitle("001补盲 "+appVersion()+" · 驻车使用")
                     .setMessage("① 设置中授权相机、悬浮窗，打开设备检测。\n② P 挡下测试左右画面。挡位不可用将暂停显示。\n③ HUD 默认关闭，确认副屏和避让区后再开启。\n④ 使用原厂环视前紧急停止。\n\n新增显示方案、离线报告和挡位保护。")
                     .setPositiveButton("知道了",(d,i)->store.edit().putBoolean("intro_v2",true).apply()).show();
             }
@@ -115,7 +116,7 @@ public final class Main extends Panel {
         ui.removeCallbacks(loop);ui.post(loop);
     }
     @Override protected void onPause(){
-        live=false;ui.removeCallbacks(loop);super.onPause();
+        demoUntil=0;live=false;ui.removeCallbacks(loop);super.onPause();
     }
     @Override protected void onDestroy(){
         ui.removeCallbacksAndMessages(null);super.onDestroy();
@@ -188,6 +189,25 @@ public final class Main extends Panel {
     int carView;
     private int previewSide=1;
     private int asset(String name){return getResources().getIdentifier(name,"drawable",getPackageName());}
+    // Match fan artwork in its 250 x 320 design coordinates.
+    static boolean inFan(float x,float y,boolean right){
+        float dx=249-(right?250-x:x),dy=y-5;
+        return dx>=0 && dy*245>=dx*190 && dx*dx+dy*dy<=310*310;
+    }
+    private void fanTouch(View v,boolean right){
+        v.setOnTouchListener(new View.OnTouchListener(){
+            boolean armed;
+            public boolean onTouch(View view,MotionEvent e){
+                int a=e.getActionMasked();
+                float x=250*e.getX(0)/Math.max(1,view.getWidth());
+                float y=320*e.getY(0)/Math.max(1,view.getHeight());
+                if(a==MotionEvent.ACTION_DOWN)armed=true;
+                if(a==MotionEvent.ACTION_CANCEL||e.getPointerCount()!=1||!inFan(x,y,right))armed=false;
+                if(a==MotionEvent.ACTION_UP&&armed){armed=false;view.performClick();}
+                return true;
+            }
+        });
+    }
     private void pickArea(int side){
         demoUntil=0;selectTestSide(side);navigate(1);
     }
@@ -213,10 +233,12 @@ public final class Main extends Panel {
                     beams[i].setImageResource(asset(prefix+"lit"));
                     place(area,x,320,250,320);place(beams[i],x,320,250,320);
                     area.setOnClickListener(v->pickArea(side));
+                    fanTouch(area,i==1);
                 }
                 TextView t=label(carView==0?(i==0?185:607):(i==0?142:650),carView==0?501:594,180,80,i==0?"左后区域":"右后区域",25,ink,true);
-                directions[i]=t;t.setGravity(Gravity.CENTER);t.setFocusable(true);
-                t.setOnClickListener(v->pickArea(side));
+                directions[i]=t;t.setGravity(Gravity.CENTER);
+                if(carView!=0){t.setFocusable(true);t.setOnClickListener(v->pickArea(side));}
+                else {area.setContentDescription(i==0?"左后区域":"右后区域");area.setFocusable(true);}
             }
             if(carView==0){
                 ImageView shade=new ImageView(this);
@@ -224,6 +246,12 @@ public final class Main extends Panel {
                 place(shade,296,112,380,600);
             }
             ImageView car=new ImageView(this);
+            if(carView!=0){
+                float exposure=carView==1?.94f:1.14f;
+                ColorMatrix tone=new ColorMatrix();
+                tone.setScale(exposure,exposure,exposure,1f);
+                car.setColorFilter(new ColorMatrixColorFilter(tone));
+            }
             car.setImageResource(asset(new String[]{"overhead","car","front"}[carView]));
             if(carView==0)place(car,365,143,242,520);else place(car,42,134,890,450);
             car.setContentDescription("切换车辆视角");
@@ -277,7 +305,7 @@ public final class Main extends Panel {
             for(int i=0;i<3;i++){
                 if(i>0)block(126,309+105*i,714,2,surface,1,0);
                 label(126,321+105*i,364,80,rows[i],29,ink,true);
-                TextView value=label(550,321+105*i,300,80,"v2.2.2",28,soft,false);
+                TextView value=label(550,321+105*i,300,80,"v"+appVersion(),28,soft,false);
                 value.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
                 if(i==0)cameraState=value;
                 if(i==1)overlayState=value;
@@ -1222,7 +1250,7 @@ public final class Main extends Panel {
         lines(304,y,1260,62,value,23,fg,2);
     }
     private void makeReport(){
-        title(NAME[target]+"诊断","24款001补盲   /   v2.2.2   ·   "+Trace.now());
+        title(NAME[target]+"诊断","24款001补盲   /   v"+appVersion()+"   ·   "+Trace.now());
         label(620,29,454,64,"已定格   ·   请驻车拍下整屏",27,SEA,true);
         button(1094,23,286,74,"详细记录",26,this::moreReport);
         tone(button(1396,23,198,74,"返回",27,this::back),2);
