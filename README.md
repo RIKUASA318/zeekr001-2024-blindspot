@@ -1,8 +1,10 @@
+<img src="docs/icon.png" width="88" alt="001 补盲应用图标">
+
 # 001 补盲
 
 适用于 2024 款极氪 001 的非官方 Android 驻车研究应用。支持转向灯联动、左右侧影像、悬浮窗和 HUD 校准。本地运行，不写入车控属性。
 
-**v3.2.0 预发行版**　[下载 APK](https://github.com/RIKUASA318/zeekr001-2024-blindspot/raw/6b8fc4918143a3320ba50a5966c025c3c2755286/zeekr001-2024-blindspot-3.2.0.apk) · [离线演示](https://github.com/RIKUASA318/zeekr001-2024-blindspot/raw/6b8fc4918143a3320ba50a5966c025c3c2755286/001-preview-3.2.0.html) · [发布说明与校验](https://github.com/RIKUASA318/zeekr001-2024-blindspot/releases/tag/v3.2.0)
+**v3.2.1 预发行版**　[下载 APK](https://github.com/RIKUASA318/zeekr001-2024-blindspot/raw/b02610dffbf6e549023fa2bbd96bd02b1d2c9127/zeekr001-2024-blindspot-3.2.1.apk) · [离线演示](https://github.com/RIKUASA318/zeekr001-2024-blindspot/raw/b02610dffbf6e549023fa2bbd96bd02b1d2c9127/001-preview-3.2.1.html) · [发布说明与校验](https://github.com/RIKUASA318/zeekr001-2024-blindspot/releases/tag/v3.2.1)
 
 > 尚未通过实车验收。仅限安全驻车测试，请勿在行驶中使用或依赖它判断盲区。使用原厂环视前，请先点「紧急停止」。
 

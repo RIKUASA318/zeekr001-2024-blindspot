@@ -131,7 +131,7 @@ public final class DisplayService extends Service implements Playback.Host {
         int flags=PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT;
         PendingIntent content=PendingIntent.getActivity(this,11,new Intent(this,Main.class).setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP),flags);
         PendingIntent stop=PendingIntent.getService(this,12,new Intent(this,DisplayService.class).setAction(END),flags);
-        Notification n=new Notification.Builder(this,channel).setSmallIcon(getApplicationInfo().icon)
+        Notification n=new Notification.Builder(this,channel).setSmallIcon(getResources().getIdentifier("notification","drawable",getPackageName()))
           .setContentTitle(NAME[target]+(teslaOpen?" · 全屏流媒体后视":fabOnly?" · 悬浮圆球待命":testMode?" · 盲区测试画面":auto?" · 监听转向灯":" · 驻车试显"))
           .setContentText((real?"8 号相机":"定位测试图")+"   ·   点此返回")
           .setContentIntent(content).setOnlyAlertOnce(true).setOngoing(true)

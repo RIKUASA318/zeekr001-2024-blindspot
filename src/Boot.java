@@ -8,7 +8,7 @@ public final class Boot extends BroadcastReceiver {
         if(n==null||!n.areNotificationsEnabled())return;
         n.createNotificationChannel(new NotificationChannel("startup","开机提醒",NotificationManager.IMPORTANCE_DEFAULT));
         PendingIntent open=PendingIntent.getActivity(c,7,new Intent(c,Main.class),PendingIntent.FLAG_IMMUTABLE);
-        n.notify(701,new Notification.Builder(c,"startup").setSmallIcon(c.getApplicationInfo().icon)
+        n.notify(701,new Notification.Builder(c,"startup").setSmallIcon(c.getResources().getIdentifier("notification","drawable",c.getPackageName()))
             .setContentTitle("001补盲").setContentText("驻车后点击打开，检查影像与权限").setAutoCancel(true).setContentIntent(open).build());
     }
 }
