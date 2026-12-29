@@ -127,7 +127,7 @@ public final class Studio extends Panel {
             "。预设为 8295 / OS 7.2.5，环视 #8，后视 #3。能枚举摄像头不代表能取流。仅自动联动尝试读取挡位。";
     }
     void files(){
-        label(110,184,1350,70,"本地配置   /   001补盲  0.5.0",32,WHITE,true);
+        label(110,184,1350,70,"本地配置   /   001补盲  0.5.1",32,WHITE,true);
         button(110,283,675,90,"导出配置",28,()->document(true));
         button(824,283,675,90,"导入配置",28,()->{if(idle())document(false);});
         boolean hint=prefs.getBoolean("boot_hint",false);
