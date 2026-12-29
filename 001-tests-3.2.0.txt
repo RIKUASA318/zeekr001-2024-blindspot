@@ -1,0 +1,58 @@
+# 001 补盲 · 调度延迟对照
+
+只统计模拟转向信号变化至请求创建中控悬浮窗的时间。JVM 使用虚拟时钟、模拟车机接口和窗口管理器，未接真实摄像头。下表无法推算实车出图时间、设备功耗或实际帧率。
+
+| 版本 | 样本数 | 中位数（上中位） | P95 | 最大值 |
+|---|---:|---:|---:|---:|
+| v3.0.0 | 880 | 146 ms | 192 ms | 210 ms |
+| v3.1.0 | 880 | 121 ms | 156 ms | 160 ms |
+| v3.2.0 | 880 | 121 ms | 156 ms | 160 ms |
+
+## 如何复测
+
+JDK 17 和 Python 3 下，在源码根目录执行以下命令。旧版对照使用 Git 标签 v3.0.0 的源码，复制新版 tests/Flow.java 以使用同一套基准。两次运行分别从应用启动开始，模拟 P 挡待机并逐毫秒改变左灯触发时点。每次记录请求前的虚拟时间，并等上次画面收起后再开始下一轮。
+
+```sh
+BENCH_TURN=yes python3 tests/harness.py "$(mktemp -d)"
+bash tests/test.sh
+```
+
+正常回归测试请勿设置 BENCH_TURN。基准测试模式在收集样本后退出，不替代完整测试。
+
+## 哪些操作发生了变化
+
+- 原版以 55 ms 定时检查灯态。新版在确认变化后通知主线程，合并积压的通知，实际显示前重新读取最新状态。无窗口待机时保留 200 ms 兜底检查，显示时仍按 55 ms 检查。车灯采样间隔仍为 80 ms，未提前启动常驻摄像头。
+- 相机工作线程可与初始空白帧提交和 HUD 挂接并行。GL 程序链接后缓存参数位置，每帧复用裁切缓冲。保留原有画质和 500 ms 断帧保护。
+- 空闲主界面刷新周期从 190 ms 调至 380 ms。合并部分诊断记录写入，在释放灯态锁后写入，降低对采样线程的影响。
+
+[实车驻车检查表](parked-check.md) 可用于分别记录首次启动、后续打灯、HUD 开关和休眠恢复的体验。
+
+## 3.2.0 渲染与资源对照
+
+- APK 从 5,949,224 字节降至 4,142,898 字节，减少 30.4%。10 张位图无损转码，解码分辨率不变。安装包缩小不代表解码内存同等下降。
+- 相机请求与着色器编译在不同线程并行。设备检测的 GL 就绪值从创建视频组件起计时，包含等待窗口可用，不是纯 GPU 执行时长。首帧值不包含之前的灯态确认。
+- 选侧后合并待处理的重绘，同一帧共享选择。转向调度基准与上一版持平，未减少灯态确认次数。
+- 可选验证使用 Python Playwright 和 Chromium 的软件 WebGL。用归一化坐标代替外部纹理输出，比较 60 组 320 × 180 的新旧映射。3,456,000 个点中有 9 个点的 8 位编码差 1 级。未测试车机 GLES 驱动、真实外部纹理、帧率或功耗。测试依赖不打包进 APP。
+
+```sh
+git show f1073e0:src/Video.java > /tmp/Video-reference.java
+python3 tests/projection.py /tmp/Video-reference.java
+```
+
+Simulated signal to overlay request ms, n=880 median=121 p95=156 max=160
+PASS  2880 route / display / grant combinations. No cross-display retry.
+PASS  left, right, double, blink gaps, idle, dropout, unknown states, anti-replay.
+PASS  10,000 dashboard, 10,000 floating window, HUD centerline symmetry, Fab, and independent view cases.
+PASS 10000 simulated left/right, stale signal and hazard cycles
+PASS backup, invalid imports, 4 delay profiles, stale samples
+PASS simulated 8h at 80ms, hold=800ms, 2400 cycles
+PASS simulated 8h at 80ms, hold=1000ms, 2400 cycles
+PASS simulated 8h at 80ms, hold=1500ms, 2400 cycles
+PASS simulated 8h at 80ms, hold=2000ms, 2400 cycles
+PASS 1000 simulated selections with one mounted overlay and matching labels
+JVM activity / service simulation OK: V10 floating ball, RearActivity 3-cam, HUD Presentation & left-mirror, baseline/offsets and defaults.
+{'total': 3456000, 'changed': 9, 'max': 1}
+Signer #1 certificate SHA-256 digest: 2fd6caa24a96497139564fb7133d9789d6a5ef5c9fcc4ecb12c24bda76be11a3
+package: name='io.github.rikuasa318.zeekr001blindspot' versionCode='19' versionName='3.2.0' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
+PASS release checks: 9 permissions, 232 classes, no embedded web URLs or known vehicle setter references
+ee203515eddb8fa5078d6ada650a556a470eed2ace713dc371e7362eb2e4d516  ../artifacts/zeekr001-2024-blindspot-3.2.0.apk
