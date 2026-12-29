@@ -156,13 +156,18 @@ final class Policy {
     }
     static float[] stripCrop(int[] v){return stripCrop(v,false);}
     static float[] stripCrop(int[] v,boolean mirrorX){
+        float[] result=new float[4];
+        stripCrop(v,mirrorX,result);
+        return result;
+    }
+    static void stripCrop(int[] v,boolean mirrorX,float[] out){
         float w=(v!=null&&v.length>7?clamp(v[7],VIEW_MIN[7],VIEW_MAX[7]):100)*.01f;
         float h=(v!=null&&v.length>8?clamp(v[8],VIEW_MIN[8],VIEW_MAX[8]):100)*.01f;
         int rawX=v!=null&&v.length>9?clamp(v[9],VIEW_MIN[9],VIEW_MAX[9]):50;
         float x=(mirrorX?100-rawX:rawX)*.01f;
         float y=(v!=null&&v.length>10?clamp(v[10],VIEW_MIN[10],VIEW_MAX[10]):50)*.01f;
         float cL=(1f-w)*x,cT=(1f-h)*y;
-        return new float[]{cL,cT,cL+w,cT+h};
+        out[0]=cL;out[1]=cT;out[2]=cL+w;out[3]=cT+h;
     }
     static final int MOVE=0,EDGE_L=1,EDGE_R=2,EDGE_T=3,EDGE_B=4,CORNER_TL=5,CORNER_TR=6,CORNER_BL=7,CORNER_BR=8;
     static final float[] TIER={.26f,.40f,.56f};

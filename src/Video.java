@@ -237,6 +237,7 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
             GLES20.glDeleteShader(vertex);
             GLES20.glDeleteShader(fragment);
             if (linked[0] == 0) throw new IllegalStateException(GLES20.glGetProgramInfoLog(program));
+            bindUniforms();
             point = GLES20.glGetAttribLocation(program, "point");
 
             GLES20.glGenTextures(N, names, 0);
@@ -255,13 +256,16 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
                 textures[1].setOnFrameAvailableListener(t -> { rearPending.set(true); schedule(); }, gl);
             }
 
+            // Start Camera2 on its worker while GL presents the blank surface and attaches HUD.
+            if(stopped.get())return;
+            capture = new Capture(manager, status);
+            capture.start(textures[0]);
             GLES20.glClearColor(.047f, .075f, .11f, 1f);
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
             present(mainSurface);
 
             if (pendingHudSt != null) attachHud(pendingHudSt, pendingHudW, pendingHudH);
-            capture = new Capture(manager, status);
-            capture.start(textures[0]);
+            if(stopped.get())return;
             if (teslaMode && textures[1] != null) {
                 // Optional dedicated Camera 3 streaming rear view; falls back cleanly to Camera 8 tile 1 on any failure.
                 try {
@@ -289,7 +293,7 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
                     hudSurface = EGL14.eglCreateWindowSurface(eglDisplay, eglConfig, st, new int[]{EGL14.EGL_NONE}, 0);
                     if (hudSurface != EGL14.EGL_NO_SURFACE) boundHudSt = st;
                 }
-                drawFrame();
+                if(first!=0)drawFrame();
             }
         } catch (RuntimeException ignored) {
             hudSurface = EGL14.EGL_NO_SURFACE; boundHudSt = null;
@@ -305,13 +309,15 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
             if (pending.getAndSet(false)) {
                 SurfaceTexture t = textures[0];
                 t.updateTexImage();
-                if (t.getTimestamp()>0 && timestamp != t.getTimestamp()) { timestamp = t.getTimestamp(); changed = true; }
+                long stamp=t.getTimestamp();
+                if (stamp>0 && timestamp != stamp) { timestamp = stamp; changed = true; }
                 t.getTransformMatrix(matrix);
             }
             if (teslaMode && textures[1] != null && rearPending.getAndSet(false)) {
                 SurfaceTexture rt = textures[1];
                 rt.updateTexImage();
-                if (rt.getTimestamp()>0 && rearTimestamp != rt.getTimestamp()) { rearTimestamp = rt.getTimestamp(); rearLastFrame = lastDraw; }
+                long stamp=rt.getTimestamp();
+                if (stamp>0 && rearTimestamp != stamp) { rearTimestamp = stamp; rearLastFrame = lastDraw; }
                 rt.getTransformMatrix(rearMatrix);
             }
             Size size = capture.size;
@@ -374,12 +380,12 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
         GLES20.glVertexAttribPointer(point, 2, GLES20.GL_FLOAT, false, 0, quad);
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, names[0]);
-        GLES20.glUniform1i(uniform("camera"), 0);
-        GLES20.glUniformMatrix4fv(uniform("textureTransform"), 1, false, matrix, 0);
-        GLES20.glUniform2f(uniform("frameSize"), size.getWidth(), size.getHeight() / 4f);
-        GLES20.glUniform1f(uniform("mirror"), 1f);
-        GLES20.glUniform1i(uniform("fillMap"), 0);
-        GLES20.glUniform1i(uniform("fish"), 1);
+        GLES20.glUniform1i(u_camera, 0);
+        GLES20.glUniformMatrix4fv(u_textureTransform, 1, false, matrix, 0);
+        GLES20.glUniform2f(u_frameSize, size.getWidth(), size.getHeight() / 4f);
+        GLES20.glUniform1f(u_mirror, 1f);
+        GLES20.glUniform1i(u_fillMap, 0);
+        GLES20.glUniform1i(u_fish, 1);
         float bL = boxCrop[0], bT = boxCrop[1], bR = boxCrop[2], bB = boxCrop[3];
         float spanBX = Math.max(.02f, bR - bL), spanBY = Math.max(.02f, bB - bT);
         float baseAspect = fitMode == 1
@@ -389,7 +395,7 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
         if (dir == 1 || dir == 2) {
             int[] vc = dir == 2 ? vcR : vcL;
             // Mirror cropX on the right side so horizontal shift is opposite between left and right.
-            float[] sc = Policy.stripCrop(vc, dir == 2);
+            float[] sc = cropScratch; Policy.stripCrop(vc, dir == 2, sc);
             float scL = sc[0], scT = sc[1], scR = sc[2], scB = sc[3];
             float eL = bL + spanBX * scL, eR = bL + spanBX * scR;
             float eT = bT + spanBY * scT, eB = bT + spanBY * scB;
@@ -409,7 +415,7 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
                     int tw = tx1 - tx0;
                     if (tw > 1) {
                         int[] vc = i == 1 ? vcR : vcL;
-                        float[] sc = Policy.stripCrop(vc, i == 1);
+                        float[] sc = cropScratch; Policy.stripCrop(vc, i == 1, sc);
                         float scL = sc[0], scT = sc[1], scR = sc[2], scB = sc[3];
                         float tL = (u0 - g0) * 2f, tR = (u1 - g0) * 2f, tSpan = Math.max(.02f, tR - tL);
                         float eL = tL + tSpan * scL, eR = tL + tSpan * scR;
@@ -431,12 +437,12 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
         // Calibrated symmetrically to the left camera (-15f left / +15f right) so both sides match identically.
         float baseX = sign * 15f;
         GLES20.glViewport(x, y, w, h);
-        GLES20.glUniform1f(uniform("aperture"), (float) Math.tan(Math.toRadians(vc[6] * .5f)));
-        GLES20.glUniform4f(uniform("crop"), cL, cT, cR, cB);
-        GLES20.glUniform1i(uniform("tile"), 2 + i);
-        GLES20.glUniform3f(uniform("angles"), rad(sign * vc[4]), rad(vc[5]), rad(sign * vc[3]));
-        GLES20.glUniform1f(uniform("panelAspect"), aspect);
-        GLES20.glUniform3f(uniform("framing"), (baseX + sign * vc[0]) * .01f, vc[1] * .01f, 100f / Math.max(40, vc[2]));
+        GLES20.glUniform1f(u_aperture, (float) Math.tan(Math.toRadians(vc[6] * .5f)));
+        GLES20.glUniform4f(u_crop, cL, cT, cR, cB);
+        GLES20.glUniform1i(u_tile, 2 + i);
+        GLES20.glUniform3f(u_angles, rad(sign * vc[4]), rad(vc[5]), rad(sign * vc[3]));
+        GLES20.glUniform1f(u_panelAspect, aspect);
+        GLES20.glUniform3f(u_framing, (baseX + sign * vc[0]) * .01f, vc[1] * .01f, 100f / Math.max(40, vc[2]));
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
     }
 
@@ -463,9 +469,9 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
         GLES20.glEnableVertexAttribArray(point);
         GLES20.glVertexAttribPointer(point, 2, GLES20.GL_FLOAT, false, 0, quad);
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
-        GLES20.glUniform1i(uniform("camera"), 0);
-        GLES20.glUniform1f(uniform("mirror"), 1f);
-        GLES20.glUniform1i(uniform("fillMap"), 0);
+        GLES20.glUniform1i(u_camera, 0);
+        GLES20.glUniform1f(u_mirror, 1f);
+        GLES20.glUniform1i(u_fillMap, 0);
 
         int gap = Math.max(8, vh / 130);
         int focus=focusSide;
@@ -478,38 +484,38 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
         Size rSize = rc == null ? null : rc.size;
         boolean rearFresh = !forceRearTile8 && rSize != null && rearLastFrame > 0 && lastDraw - rearLastFrame <= MAX_FRAME_AGE_MS;
         GLES20.glViewport(0, botH + gap, vw, topH);
-        GLES20.glUniform4f(uniform("crop"), 0f, 0f, 1f, 1f);
-        GLES20.glUniform1f(uniform("panelAspect"), vw / (float) topH);
+        GLES20.glUniform4f(u_crop, 0f, 0f, 1f, 1f);
+        GLES20.glUniform1f(u_panelAspect, vw / (float) topH);
         if (rearFresh) {
             notifyRear("流媒体后视 · 3 号");
             // Camera 3 OEM rearview stream is already hardware-mirrored; cancel VERTEX flip (-1f) so left/right match a real mirror.
-            GLES20.glUniform1f(uniform("mirror"), -1f);
+            GLES20.glUniform1f(u_mirror, -1f);
             GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, names[1]);
-            GLES20.glUniformMatrix4fv(uniform("textureTransform"), 1, false, rearMatrix, 0);
-            GLES20.glUniform2f(uniform("frameSize"), rSize.getWidth(), rSize.getHeight());
-            GLES20.glUniform1i(uniform("fish"), 0);
-            GLES20.glUniform3f(uniform("framing"), 0f, 0f, rearScale);
-            GLES20.glUniform1i(uniform("tile"), -1);
+            GLES20.glUniformMatrix4fv(u_textureTransform, 1, false, rearMatrix, 0);
+            GLES20.glUniform2f(u_frameSize, rSize.getWidth(), rSize.getHeight());
+            GLES20.glUniform1i(u_fish, 0);
+            GLES20.glUniform3f(u_framing, 0f, 0f, rearScale);
+            GLES20.glUniform1i(u_tile, -1);
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
-            GLES20.glUniform1f(uniform("mirror"), 1f);
+            GLES20.glUniform1f(u_mirror, 1f);
         } else {
             notifyRear("后视全景 · 8 号");
             GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, names[0]);
-            GLES20.glUniformMatrix4fv(uniform("textureTransform"), 1, false, matrix, 0);
-            GLES20.glUniform2f(uniform("frameSize"), size.getWidth(), size.getHeight() / 4f);
-            GLES20.glUniform1i(uniform("fish"), 1);
-            GLES20.glUniform1i(uniform("tile"), 1);
-            GLES20.glUniform3f(uniform("angles"), 0f, rad(-12f), 0f);
-            GLES20.glUniform1f(uniform("aperture"), (float) Math.tan(Math.toRadians(58f)));
-            GLES20.glUniform3f(uniform("framing"), 0f, -0.06f, 100f * rearScale / 115f);
+            GLES20.glUniformMatrix4fv(u_textureTransform, 1, false, matrix, 0);
+            GLES20.glUniform2f(u_frameSize, size.getWidth(), size.getHeight() / 4f);
+            GLES20.glUniform1i(u_fish, 1);
+            GLES20.glUniform1i(u_tile, 1);
+            GLES20.glUniform3f(u_angles, 0f, rad(-12f), 0f);
+            GLES20.glUniform1f(u_aperture, (float) Math.tan(Math.toRadians(58f)));
+            GLES20.glUniform3f(u_framing, 0f, -0.06f, 100f * rearScale / 115f);
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
         }
 
         // Bottom panes: left-rear (tile 2) & right-rear (tile 3) from Camera 8 using calibrated center settings
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, names[0]);
-        GLES20.glUniformMatrix4fv(uniform("textureTransform"), 1, false, matrix, 0);
-        GLES20.glUniform2f(uniform("frameSize"), size.getWidth(), size.getHeight() / 4f);
-        GLES20.glUniform1i(uniform("fish"), 1);
+        GLES20.glUniformMatrix4fv(u_textureTransform, 1, false, matrix, 0);
+        GLES20.glUniform2f(u_frameSize, size.getWidth(), size.getHeight() / 4f);
+        GLES20.glUniform1i(u_fish, 1);
         if(focus!=0){
             drawView(focus-1,0,0,vw,botH,vw/(float)botH,0f,0f,1f,1f,focus==1?centerCfgL:centerCfgR);
             GLES20.glDisableVertexAttribArray(point);
@@ -531,13 +537,13 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
         GLES20.glVertexAttribPointer(point, 2, GLES20.GL_FLOAT, false, 0, quad);
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, names[0]);
-        GLES20.glUniform1i(uniform("camera"), 0);
-        GLES20.glUniformMatrix4fv(uniform("textureTransform"), 1, false, matrix, 0);
-        GLES20.glUniform2f(uniform("frameSize"), size.getWidth(), size.getHeight() / 4f);
-        GLES20.glUniform1f(uniform("mirror"), 1f);
-        GLES20.glUniform1f(uniform("aperture"), (float) Math.tan(Math.toRadians(50)));
-        GLES20.glUniform1i(uniform("fillMap"), a[0] == 0 || a[0] == 1008 && a[1] == 536 ? 1 : 0);
-        GLES20.glUniform1i(uniform("fish"), 1);
+        GLES20.glUniform1i(u_camera, 0);
+        GLES20.glUniformMatrix4fv(u_textureTransform, 1, false, matrix, 0);
+        GLES20.glUniform2f(u_frameSize, size.getWidth(), size.getHeight() / 4f);
+        GLES20.glUniform1f(u_mirror, 1f);
+        GLES20.glUniform1f(u_aperture, (float) Math.tan(Math.toRadians(50)));
+        GLES20.glUniform1i(u_fillMap, a[0] == 0 || a[0] == 1008 && a[1] == 536 ? 1 : 0);
+        GLES20.glUniform1i(u_fish, 1);
         int dir = side;
         float cL = c[0], cT = c[1], cR = c[2], cB = c[3];
         float spanX = Math.max(.02f, cR - cL), spanY = Math.max(.02f, cB - cT);
@@ -561,12 +567,12 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
 
     private void draw(int i, int x, int w, int h, float aspect, float cL, float cT, float cR, float cB, int[] a) {
         GLES20.glViewport(x, 0, w, h);
-        GLES20.glUniform4f(uniform("crop"), cL, cT, cR, cB);
-        GLES20.glUniform1i(uniform("tile"), 2 + i);
+        GLES20.glUniform4f(u_crop, cL, cT, cR, cB);
+        GLES20.glUniform1i(u_tile, 2 + i);
         float angle = rad(i == 0 ? -30 : 30);
-        GLES20.glUniform3f(uniform("angles"), angle, rad(-15), angle);
-        GLES20.glUniform1f(uniform("panelAspect"), aspect);
-        GLES20.glUniform3f(uniform("framing"), a[5 + 2 * i] * .01f, a[6 + 2 * i] * .01f, 100f / a[4]);
+        GLES20.glUniform3f(u_angles, angle, rad(-15), angle);
+        GLES20.glUniform1f(u_panelAspect, aspect);
+        GLES20.glUniform3f(u_framing, a[5 + 2 * i] * .01f, a[6 + 2 * i] * .01f, 100f / a[4]);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
     }
 
@@ -644,7 +650,23 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
         gl = null;
     }
 
-    private int uniform(String key) { return GLES20.glGetUniformLocation(program, key); }
+    // GL-thread storage, refreshed after every successful link.
+    private final float[] cropScratch=new float[4];
+    private int u_angles, u_aperture, u_camera, u_crop, u_fillMap, u_fish, u_frameSize, u_framing, u_mirror, u_panelAspect, u_textureTransform, u_tile;
+    private void bindUniforms(){
+        u_angles=GLES20.glGetUniformLocation(program,"angles");
+        u_aperture=GLES20.glGetUniformLocation(program,"aperture");
+        u_camera=GLES20.glGetUniformLocation(program,"camera");
+        u_crop=GLES20.glGetUniformLocation(program,"crop");
+        u_fillMap=GLES20.glGetUniformLocation(program,"fillMap");
+        u_fish=GLES20.glGetUniformLocation(program,"fish");
+        u_frameSize=GLES20.glGetUniformLocation(program,"frameSize");
+        u_framing=GLES20.glGetUniformLocation(program,"framing");
+        u_mirror=GLES20.glGetUniformLocation(program,"mirror");
+        u_panelAspect=GLES20.glGetUniformLocation(program,"panelAspect");
+        u_textureTransform=GLES20.glGetUniformLocation(program,"textureTransform");
+        u_tile=GLES20.glGetUniformLocation(program,"tile");
+    }
     private static float rad(float value) { return (float) Math.toRadians(value); }
 
     private static int shader(int type, String source) {

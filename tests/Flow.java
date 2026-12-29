@@ -154,6 +154,23 @@ public class Flow {
         // Turn-signal linked mode + gestures + lock
         Car.gear=2;tap("开启打灯联动");light(1,7000);quiet();assert running!=null;Car.gear=4;light(0,500);light(1,320);assert running.side==1;Car.gear=2;light(1,310);quiet();Car.gear=4;light(0,500);running.stop("test");redraw();
         tap("开启打灯联动");quiet();
+        if(System.getenv("BENCH_TURN")!=null){
+            // Same 880 offsets cover the old 80 ms and 55 ms cycles.
+            long[] elapsed=new long[880];
+            for(int j=0;j<elapsed.length;j++){
+                light(0,1320+j);quiet();
+                Car.code=1;
+                int ms=0;
+                while(WindowManager.overlay==0&&ms<500){Handler.advance(1);ms++;}
+                assert running.side==1 && WindowManager.overlay==1;
+                elapsed[j]=ms;
+                light(0,2640-j-ms);quiet();
+            }
+            java.util.Arrays.sort(elapsed);
+            System.out.println("Simulated signal to overlay request ms, n="+elapsed.length
+                +" median="+elapsed[440]+" p95="+elapsed[835]+" max="+elapsed[879]);
+            running.stop("benchmark");return;
+        }
         light(1,260);assert WindowManager.overlay==1&&Video.current==1&&running.side==1;
         assert (running.lp.flags&WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)==0;
         assert running.lock.visibility==View.GONE&&running.corner.visibility==View.GONE;

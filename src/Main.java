@@ -129,7 +129,7 @@ public final class Main extends Panel {
                 if(++cycle%4==0){overlay=new Hardware.Overlay(Main.this);camera=Hardware.camera(Main.this);}
                 refresh();
             }
-            ui.postDelayed(this,tab==HOME?190:600);
+            ui.postDelayed(this,tab!=HOME?600:busy()||demoUntil>SystemClock.elapsedRealtime()?190:380);
         }
     };
     private Playback current(){
@@ -404,7 +404,8 @@ public final class Main extends Panel {
         DisplayService svc=DisplayService.running;
         boolean test=svc!=null&&svc.isTestShowing();
         boolean active=busy();
-        boolean hud=Hardware.hudEnabled(this);
+        boolean review=!active&&changedBuild();
+        boolean hud=section==2&&Hardware.hudEnabled(this);
         String title,detail;
         switch(section){
             case 1:
@@ -421,15 +422,16 @@ public final class Main extends Panel {
                 detail=overlay.allowed?"悬浮窗已授权":"悬浮窗待授权";
                 break;
             default:
-                title=active?"停止显示":changedBuild()?"驻车复核 · 60 秒":"开启打灯联动";
+                title=active?"停止显示":review?"驻车复核 · 60 秒":"开启打灯联动";
                 Playback p=current();
+                boolean hasImage=p!=null&&p.auto&&p.hasImage();
                 detail=waiting()?"正在启动":test?"手动测试 · "+SIDE[svc.side==2?2:1]:
                     svc!=null&&svc.teslaOpen?"全屏后视":p!=null&&p.auto?
-                    (p.hasImage()?"实时画面 · "+SIDE[p.side]:p.signal()):p!=null?"驻车试显":
+                    (hasImage?"实时画面 · "+SIDE[p.side]:p.signal()):p!=null?"驻车试显":
                     !trace.get("failure").isEmpty()?"异常 · 查看诊断":!camera||target==FLOAT&&!overlay.allowed?"待授权 · 请检查设置":"待机";
                 if(p!=null&&p.auto&&p.lamp!=null){
                     if(!p.lamp.safe(false))detail=p.lamp.status();
-                    else if(!test&&!p.hasImage())detail="监听中 · "+detail;
+                    else if(!test&&!hasImage)detail="监听中 · "+detail;
                 }
         }
         if(svc!=null&&svc.engine!=null&&svc.engine.lamp!=null&&svc.engine.lamp.reversing&&section<2)
@@ -466,10 +468,10 @@ public final class Main extends Panel {
             (camera?"相机已授权":"相机待授权")+"     /     "+(overlay.allowed?"悬浮窗已授权":"悬浮窗待授权");
         if(svc!=null&&svc.engine!=null&&svc.engine.lamp!=null)
             note=svc.engine.lamp.status()+"   /   "+note;
-        if(!active&&changedBuild())
+        if(!active&&review)
             note="系统已变化，自动启动已关闭。请先在首页驻车复核，再到设备检测记录版本。";
         if(section==0&&!active&&failure.isEmpty()&&
-            !changedBuild()&&info.isEmpty())
+            !review&&info.isEmpty())
             note="点击扇形选侧   ·   点击车身切换视角";
         if(svc!=null&&svc.engine!=null&&svc.engine.repeated())note="画面采样持续重复，可能是静止场景。请核对实时性，异常时紧急停止。";
         text(liveNote,note);

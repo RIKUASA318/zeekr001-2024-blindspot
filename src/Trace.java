@@ -8,7 +8,13 @@ import java.text.SimpleDateFormat;
 
 /** One small local report per route. No image bytes and no telemetry. Main thread only. */
 final class Trace {
-    static String now(){return new SimpleDateFormat("MM-dd HH:mm:ss",Locale.US).format(new Date());}
+    private static final ThreadLocal<SimpleDateFormat> CLOCK=ThreadLocal.withInitial(
+        ()->new SimpleDateFormat("MM-dd HH:mm:ss",Locale.US));
+    static String now(){
+        SimpleDateFormat fmt=CLOCK.get();
+        fmt.setTimeZone(java.util.TimeZone.getDefault());
+        return fmt.format(new Date());
+    }
     final SharedPreferences db;
     final int target;
     final String prefix;
@@ -31,19 +37,25 @@ final class Trace {
             .putString(prefix+"flow","").apply();
         event("开始");
     }
-    void event(String what){
+    String eventsWith(String what){
         String s=get("events");
         if(s.length()>540)s=s.substring(s.length()-540);
-        put("events",s+(s.isEmpty()?"":"\n")+now()+"   "+what);
+        return s+(s.isEmpty()?"":"\n")+now()+"   "+what;
     }
-    void progress(String s){put("latest",s);event(s);}
+    void event(String what){put("events",eventsWith(what));}
+    void progress(String s){
+        db.edit().putString(prefix+"latest",s).putString(prefix+"events",eventsWith(s)).apply();
+    }
     void lamp(Lamp reader){
         if(reader==null)return;
         TurnLogic t=reader.logic;long n=SystemClock.elapsedRealtime();
+        String status,history;
         synchronized(t){
-            put("lamp",t.state(n)+"    "+t.counts());
-            put("history",t.history()+(t.error().isEmpty()?"":"    最近异常 "+t.error()));
+            status=t.state(n)+"    "+t.counts();
+            history=t.history()+(t.error().isEmpty()?"":"    最近异常 "+t.error());
         }
+        if(!status.equals(get("lamp"))||!history.equals(get("history")))
+            db.edit().putString(prefix+"lamp",status).putString(prefix+"history",history).apply();
     }
     void error(String part,String why){
         String id=Policy.CODE[target]+"-"+part;

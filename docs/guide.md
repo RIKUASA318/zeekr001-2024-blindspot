@@ -53,4 +53,4 @@ bash tests/test.sh
 KEY=/absolute/path/local.pk8 CERT=/absolute/path/local.x509.pem bash build.sh
 ```
 
-输出在 ../artifacts/zeekr001-2024-blindspot-3.0.0.apk。请妥善保管个人签名密钥。不同签名无法直接覆盖更新。JVM 测试涵盖导航、显示路由、灯光逻辑和模拟服务，无法验证实车权限和影像可靠性。
+输出在 ../artifacts/zeekr001-2024-blindspot-3.1.0.apk。请妥善保管个人签名密钥。不同签名无法直接覆盖更新。JVM 测试涵盖导航、显示路由、灯光逻辑和模拟服务，无法验证实车权限和影像可靠性。

@@ -87,6 +87,18 @@ final class Lamp implements Runnable {
         if(!(value instanceof Integer))throw new IllegalArgumentException("灯态不是整数");
         return (Integer)value;
     }
+    // Worker thread only. The UI always re-reads current gear and signal before displaying.
+    volatile Runnable onChange;
+    private int publishedGear=-1,publishedSide=-2;
+    private void notifyChange(){
+        Runnable callback=onChange;
+        if(closed||callback==null)return;
+        int g=safe(false)?gear:-1;
+        int s=onlyGear||g<0?-1:logic.decision(SystemClock.elapsedRealtime());
+        if(g==publishedGear&&s==publishedSide)return;
+        publishedGear=g;publishedSide=s;
+        callback.run();
+    }
     public void run(){
         if(closed)return;
         long delay=80;
@@ -109,7 +121,7 @@ final class Lamp implements Runnable {
             reversing=true;gearState="车辆服务中断，已暂停";
             if(!closed)logic.sample(-1,-1,SystemClock.elapsedRealtime(),stage+" · "+Hardware.explain(ex));
             disconnect();delay=1400;
-        }
+        }finally{notifyChange();}
         if(!closed)work.postDelayed(this,delay);
     }
     private void disconnect(){
@@ -118,7 +130,7 @@ final class Lamp implements Runnable {
     }
     void close(){
         if(closed)return;
-        closed=true;work.removeCallbacksAndMessages(null);
+        closed=true;onChange=null;work.removeCallbacksAndMessages(null);
         work.post(()->{disconnect();thread.quitSafely();});
     }
 }

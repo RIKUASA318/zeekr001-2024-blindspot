@@ -43,9 +43,9 @@ final class Playback {
     void start(){
         try{
             if(auto){
-                lamp=new Lamp(app);trace.progress("正在监听打灯");
+                lamp=new Lamp(app);lamp.onChange=this::wake;trace.progress("正在监听打灯");
             }else if(real){
-                guard=new Lamp(app,true);waitingGear=SystemClock.elapsedRealtime();
+                guard=new Lamp(app,true);guard.onChange=this::wake;waitingGear=SystemClock.elapsedRealtime();
             }else display(side);
             if(!closed)tick.run();
         }catch(RuntimeException|LinkageError e){fail(auto?"L1":"W1",Hardware.explain(e));}
@@ -72,6 +72,18 @@ final class Playback {
     String metrics(){return video==null?"未取流":video.metrics();}
     boolean hasImage(){return video!=null&&video.ready()&&video.error(SystemClock.elapsedRealtime()).isEmpty();}
     String signal(){return testOverride?("测试画面 · "+Policy.SIDE[testSide]):lamp==null?"":lamp.logic.state(SystemClock.elapsedRealtime());}
+    private final java.util.concurrent.atomic.AtomicBoolean queued=new java.util.concurrent.atomic.AtomicBoolean();
+    private void wake(){
+        if(queued.compareAndSet(false,true))main.postDelayed(dispatch,0);
+    }
+    private final Runnable dispatch=this::handleChange;
+    private void handleChange(){
+        queued.set(false);
+        if(closed)return;
+        main.removeCallbacks(tick);
+        tick.run();
+    }
+    private long nextSummary;
     private final Runnable tick=new Runnable(){
         public void run(){
             if(closed)return;
@@ -115,16 +127,20 @@ final class Playback {
                         if(!first&&video.ready()){
                             first=true;trace.put("camera",video.summary());trace.progress("已绘制首帧 · "+Policy.SIDE[side]);
                         }
-                        state="8 号 · "+Policy.SIDE[side]+"    "+video.summary();
+                        if(now>=nextSummary){
+                            state="8 号 · "+Policy.SIDE[side]+"    "+video.summary();
+                            nextSummary=now+250;
+                        }
                     }else if(chart!=null)state="测试图 · "+Policy.SIDE[side];
                 }
-                if(!closed)main.postDelayed(this,auto?55:120);
+                // Keep the original safety watchdog while any window is mounted.
+                if(!closed)main.postDelayed(this,auto?(box==null&&!testOverride?200:55):120);
             }catch(RuntimeException|LinkageError e){fail("R1",Hardware.explain(e));}
         }
     };
     private void display(int value){
         if(real&&(auto?(lamp==null||!lamp.safe(testOverride)):requirePark()))return;
-        side=value;int id=++token;first=false;opened=SystemClock.elapsedRealtime();
+        nextSummary=0;side=value;int id=++token;first=false;opened=SystemClock.elapsedRealtime();
         try{
             trace.lamp(lamp);
             trace.put("window","准备建窗 · "+Policy.SIDE[side]);
@@ -195,7 +211,7 @@ final class Playback {
     }
     void select(int next){
         if(closed||next<0||next>2)return;
-        side=next;
+        nextSummary=0;side=next;
         if(box!=null)host.labelSide(side);
         if(video!=null){video.setSide(next);video.setView(host.crop(),host.radius());}
         if(chart!=null){chart.side=next;chart.setView(host.crop(),host.radius(),trace.target==Policy.DASH?null:Policy.stripCrop(Hardware.centerEffective(app,side==2),side==2),0);}
