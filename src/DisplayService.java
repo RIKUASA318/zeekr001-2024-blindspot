@@ -16,6 +16,18 @@ public final class DisplayService extends Service implements Playback.Host {
     static DisplayService running;
     static int waiting=-1;
     static long pendingToken;
+    static void emergency(Context c){
+        waiting=-1;
+        pendingToken++;
+        Hardware.prefs(c).edit().putBoolean("launch_link",false).apply();
+        if(running!=null)running.stop("紧急停止");
+    }
+    static boolean recover(Context c){
+        SharedPreferences p=Hardware.prefs(c);
+        if(running!=null||waiting>=0||!p.getBoolean("session_open",false))return false;
+        p.edit().putBoolean("session_open",false).putBoolean("launch_link",false).apply();
+        return true;
+    }
     static final String END="io.github.rikuasa318.zeekr001blindspot.STOP";
     private final Handler ui=new Handler(Looper.getMainLooper());
     private WindowManager wm;
@@ -45,6 +57,7 @@ public final class DisplayService extends Service implements Playback.Host {
     @Override public IBinder onBind(Intent in){return null;}
     @Override public int onStartCommand(Intent in,int flags,int id){
         if(in==null||END.equals(in.getAction())){
+            waiting=-1;pendingToken++;
             stop("已停止");return START_NOT_STICKY;
         }
         if(running!=null||ended)return START_NOT_STICKY;
@@ -53,6 +66,7 @@ public final class DisplayService extends Service implements Playback.Host {
             stopSelf(id);return START_NOT_STICKY;
         }
         waiting=-1;target=requested;running=this;
+        Hardware.prefs(this).edit().putBoolean("session_open",true).apply();
         trace=new Trace(this,target);
         fabOnly=in.getBooleanExtra("fabOnly",false);
         boolean openTeslaNow=in.getBooleanExtra("openTesla",false);
@@ -98,6 +112,7 @@ public final class DisplayService extends Service implements Playback.Host {
                 }
             }
             until=SystemClock.elapsedRealtime()+15000;
+            if(auto)startReviewIfNeeded();
             if(target==FLOAT&&Hardware.fabEnabled(this))mountFab();
             if(openTeslaNow){
                 openTesla();
@@ -131,6 +146,14 @@ public final class DisplayService extends Service implements Playback.Host {
         }
     }
     private long testUntil;
+    long reviewUntil;
+    int reviewSeconds(){return (int)Math.max(0,(reviewUntil-SystemClock.elapsedRealtime()+999)/1000);}
+    private void startReviewIfNeeded(){
+        if(reviewUntil==0&&Hardware.needsReview(this)){
+            reviewUntil=SystemClock.elapsedRealtime()+60000;
+            Hardware.prefs(this).edit().putBoolean("launch_link",false).apply();
+        }
+    }
     int remainingTestSeconds(){
         return (int)Math.max(0,(testUntil-SystemClock.elapsedRealtime()+999)/1000);
     }
@@ -138,6 +161,7 @@ public final class DisplayService extends Service implements Playback.Host {
         public void run(){
             if(ended)return;
             try{
+                if(reviewUntil>0&&reviewSeconds()==0){stop("驻车复核结束");return;}
                 if(isTestShowing()&&remainingTestSeconds()==0){
                     setTestDisplay(false,side);
                     if(ended)return;
@@ -220,6 +244,7 @@ public final class DisplayService extends Service implements Playback.Host {
         if(teslaOpen)closeTesla(false);
         if(engine!=null){engine.pause("切换至打灯联动");engine=null;}
         fabOnly=false;auto=true;testMode=false;testOverride=false;side=0;
+        startReviewIfNeeded();
         engine=new Playback(this,this,trace,true,true,0);engine.start();announce();
     }
     void stopPlaybackOrService(String why){
@@ -821,7 +846,12 @@ public final class DisplayService extends Service implements Playback.Host {
     public void ended(String why){
         if(ended)return;
         ended=true;ui.removeCallbacksAndMessages(null);closeTesla(false);unmountFab();unmount();
-        if(running==this)running=null;
+        if(running==this){
+            running=null;
+            SharedPreferences.Editor e=Hardware.prefs(this).edit().putBoolean("session_open",false);
+            if(trace!=null&&!trace.get("failure").isEmpty())e.putBoolean("launch_link",false);
+            e.apply();
+        }
         stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();
     }
     @Override public void onDestroy(){if(!ended)fail("S4","前台服务意外结束");super.onDestroy();}

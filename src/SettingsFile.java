@@ -14,6 +14,7 @@ final class SettingsFile {
         Properties p=new Properties();
         p.setProperty("format","001-display-1");
         map.forEach((k,v)->{if(type(k)!=0)p.setProperty(k,v.toString());});
+        if(p.size()==1)p.setProperty("theme_mode","0");
         p.store(out,"001 display preferences");
     }
     static Map<String,Object> read(InputStream in)throws IOException{
@@ -32,6 +33,10 @@ final class SettingsFile {
             switch(type(k)){
                 case 1:
                     int v=Integer.parseInt(s);
+                    if(k.matches("hb[0-6]|hl[236]")){
+                        int index=k.charAt(2)-48;
+                        if(v<Policy.HUD_MIN[index]||v>Policy.HUD_MAX[index])throw new IOException();
+                    }
                     if(v < -10000||v>10000)throw new IOException();
                     if(k.matches("style|curve|theme_mode|tier")&&(v<0||v>2))throw new IOException();
                     if(k.matches("delay|edge|opacity")&&(v<0||v>3))throw new IOException();
@@ -45,6 +50,12 @@ final class SettingsFile {
                     values.put(k,f);break;
                 default:throw new IOException();
             }
+        }
+        if(values.isEmpty())throw new IOException();
+        for(String pair:new String[]{"LR","TB"}){
+            float lo=(Float)values.getOrDefault("c"+pair.charAt(0),0f);
+            float hi=(Float)values.getOrDefault("c"+pair.charAt(1),1f);
+            if(lo>=hi)throw new IOException();
         }
         return values;
     }

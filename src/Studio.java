@@ -152,15 +152,35 @@ public final class Studio extends Panel {
             if(i>=3&&i<=5)values[i-3]=value;
         }
         ui.removeCallbacks(poll);ui.postDelayed(poll,500);
-        button(115,649,430,72,"刷新读数",26,this::redraw);
-        button(575,649,930,72,"已驻车核对，记录本次系统版本",26,()->{
-            prefs.edit().putString("checked_build",fingerprint).apply();redraw();
+        button(115,649,275,72,"刷新读数",26,this::redraw);
+        tone(button(405,649,290,72,"紧急停止",26,()->{
+            DisplayService.emergency(this);redraw();message("已停止，打开应用时联动已关闭");
+        }),3);
+        button(710,649,795,72,"驻车核对并记录系统版本",26,()->{
+            if(!idle())return;
+            if(!Hardware.camera(this)||!new Hardware.Overlay(this).allowed){
+                message("请先在设置中授权相机和中控悬浮窗，再进行驻车测试");return;
+            }
+            dialogBuilder().setTitle("记录当前系统构建？")
+                .setMessage("请先驻车核对左右方向、双闪收起、倒车避让及原车影像。此记录仅代表手动确认，无法证明兼容。")
+                .setNegativeButton("取消",null).setPositiveButton("已核对",(dialog,which)->{
+                    if(!idle())return;
+                    prefs.edit().putString("checked_build",fingerprint).apply();redraw();
+            }).show();
         });
-        note=(last.isEmpty()?"尚未核对":last.equals(fingerprint)?"当前构建已由用户记录":"检测到系统变化，请重新验证")+
+        note=(Hardware.needsReview(this)?"系统变化，请在首页驻车复核 60 秒":last.isEmpty()?"尚未核对":last.equals(fingerprint)?"当前构建已由用户记录":"检测到系统变化，请重新验证")+
             "。预设为 8295 / OS 7.2.5，环视 #8，后视 #3。能枚举摄像头不代表能取流。仅自动联动尝试读取挡位。";
     }
     void files(){
-        label(110,184,1350,70,"本地配置   /   001补盲  0.5.3",32,WHITE,true);
+        label(110,184,900,70,"本地配置   /   001补盲  1.0.0 候选版",32,WHITE,true);
+        if(ConfigStore.available(prefs))button(1020,180,479,80,"恢复导入前配置",25,()->{
+            if(!idle())return;
+            dialogBuilder().setTitle("恢复上次导入前的配置？")
+                .setMessage("将覆盖导入后的显示调整并关闭打开应用时联动。")
+                .setNegativeButton("取消",null).setPositiveButton("恢复",(d,i)->{
+                    if(idle())applyDisplay(null);
+                }).show();
+        });
         button(110,283,675,90,"导出配置",28,()->document(true));
         button(824,283,675,90,"导入配置",28,()->{if(idle())document(false);});
         boolean hint=prefs.getBoolean("boot_hint",false);
@@ -190,6 +210,12 @@ public final class Studio extends Panel {
             catch(Exception e){message("未找到文件选择器");}
         });
         lines(110,624,1370,112,"开机仅提醒，打开应用后可自动监听。仅对已核对的系统和中控悬浮生效。\n导入会替换显示设置，不含授权、日志和启动项。仅选择本地文件。",24,MUTED,2);
+    }
+    private void applyDisplay(Map<String,Object> values){
+        ConfigStore.replace(prefs,values);
+        loadDraft();
+        note=(values==null?"已恢复":"已导入，可恢复上一次配置")+"。打开应用时联动已关闭，请驻车核对。";
+        redraw();
     }
     private String compare(Uri uri)throws Exception{
         File file=File.createTempFile("candidate",".apk",getCacheDir());
@@ -238,17 +264,10 @@ public final class Studio extends Panel {
                     try(InputStream in=getContentResolver().openInputStream(uri)){values=SettingsFile.read(in);}
                     ui.post(()->{
                         if(!isFinishing()&&!isDestroyed())dialogBuilder().setTitle("替换显示配置？")
-                            .setMessage("将加载 "+values.size()+" 项设置。请先备份原配置。")
+                            .setMessage("将加载 "+values.size()+" 项设置。保留一次恢复机会，并关闭打开应用时联动。")
                             .setNegativeButton("取消",null).setPositiveButton("应用",(dialog,which)->{
                                 if(!idle())return;
-                                SharedPreferences.Editor e=prefs.edit();
-                                for(String key:prefs.getAll().keySet())if(SettingsFile.type(key)!=0)e.remove(key);
-                                values.forEach((k,v)->{
-                                    if(v instanceof Boolean b)e.putBoolean(k,b);
-                                    if(v instanceof Integer i)e.putInt(k,i);
-                                    if(v instanceof Float f)e.putFloat(k,f);
-                                });
-                                e.apply();loadDraft();if(DisplayService.running!=null)DisplayService.running.refreshTheme();note="已导入，请驻车复核画面方向与位置";redraw();
+                                applyDisplay(values);
                             }).show();
                     });
                 }

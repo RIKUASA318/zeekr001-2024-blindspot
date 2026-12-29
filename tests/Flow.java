@@ -15,6 +15,7 @@ public class Flow {
         assert !all().contains("高级面板")&&!all().contains("设备检测")&&!all().contains("左后测试");
         assert all().contains("全屏后视")&&all().contains("打灯补盲");
         tap("◐");assert all().contains("◐  日间");
+        tap("右后区域");assert a.section==1 && a.testSide==2;tap("首页");
         tap("影像");assert all().contains("悬浮窗设置");tap("选右后");assert a.testSide==2;tap("选左后");
         assert Main.useNight(0,0x23) && !Main.useNight(0,0x13);
         assert Main.useNight(2,0x13) && !Main.useNight(1,0x23);
@@ -48,6 +49,18 @@ public class Flow {
     static void light(int code,long ms){Car.code=code;Handler.advance(ms);}
     public static void main(String[] args){
         init();assert a.target==FLOAT;
+        android.content.SharedPreferences pref=Hardware.prefs(a);
+        pref.edit().putBoolean("launch_link",true).putBoolean("session_open",true).apply();
+        assert DisplayService.recover(a) && !pref.getBoolean("launch_link",true) && !DisplayService.recover(a);
+        pref.edit().putString("checked_build","old").apply();assert a.changedBuild();
+        pref.edit().remove("checked_build").apply();assert !a.changedBuild();
+        DisplayService.waiting=FLOAT;long nonce=DisplayService.pendingToken;a.emergency();
+        assert DisplayService.waiting==-1 && nonce!=DisplayService.pendingToken;
+        pref.edit().putInt("theme_mode",2).putBoolean("launch_link",true).apply();
+        ConfigStore.replace(pref,java.util.Map.of("hl2",90,"hud_split",true));
+        assert ConfigStore.available(pref) && !pref.contains("theme_mode") && !pref.getBoolean("launch_link",true);
+        ConfigStore.replace(pref,null);
+        assert !ConfigStore.available(pref) && !pref.contains("hl2") && pref.getInt("theme_mode",0)==2;
         Hardware.prefs(a).edit().putInt("theme_mode",2).apply();
         assert Panel.night(a) && a.dialogBuilder().style==1;
         Hardware.prefs(a).edit().putInt("theme_mode",1).apply();
@@ -430,6 +443,11 @@ public class Flow {
         assert RearActivity.active!=null&&RearActivity.active.video.teslaMode&&Video.current==1;
         RearActivity.active.closeBtn.click.onClick(RearActivity.active.closeBtn);
         assert RearActivity.active==null&&Video.current==0&&android.content.Context.homeStarts==homesBefore+2;
+        tap("开启打灯联动");assert running!=null;a.emergency();off();
+        pref.edit().putString("checked_build","old").apply();Car.code=0;
+        tap("‹");tap("首页");tap("驻车复核");assert running!=null && running.reviewSeconds()==60;
+        Handler.advance(59000);assert running!=null;Handler.advance(1600);off();
+        pref.edit().remove("checked_build").apply();
         System.out.println("JVM activity / service simulation OK: V10 floating ball, RearActivity 3-cam, HUD Presentation & left-mirror, baseline/offsets and defaults.");
     }
 }

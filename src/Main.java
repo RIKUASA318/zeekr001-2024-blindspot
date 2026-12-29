@@ -38,11 +38,13 @@ public final class Main extends Panel {
     private SharedPreferences store;
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);store=Hardware.prefs(this);
+        if(!store.contains("first_build"))store.edit().putString("first_build",Build.FINGERPRINT).apply();
         target=store.getInt("target",FLOAT);if(target!=FLOAT&&target!=DASH)target=FLOAT;
         if(state!=null){
             tab=state.getInt("tab",HOME)==REPORT?REPORT:HOME;
             dashTab=state.getInt("dashTab",0);panelSide=state.getInt("panelSide",0);subTab=state.getInt("subTab",0);
             testSide=state.getInt("testSide",1)==2?2:1;
+            previewSide=state.getInt("previewSide",testSide);alternate=state.getBoolean("alternate");section=clamp(state.getInt("section",0),0,3);
             requestTarget=state.getInt("req",-1);pendingCamera=state.getBoolean("asking");pendingTest=state.getBoolean("askingTest");pendingTesla=state.getBoolean("askingTesla");
         }
         DisplayService f=DisplayService.running;
@@ -73,20 +75,30 @@ public final class Main extends Panel {
         uHOffL=Hardware.userHudOff(this,false);uHOffR=Hardware.userHudOff(this,true);
     }
     @Override protected void onSaveInstanceState(Bundle out){
+        out.putInt("previewSide",previewSide);out.putBoolean("alternate",alternate);out.putInt("section",section);
         out.putInt("tab",tab);out.putInt("dashTab",dashTab);out.putInt("panelSide",panelSide);
         out.putInt("subTab",subTab);out.putInt("testSide",testSide);
         out.putInt("req",requestTarget);out.putBoolean("asking",pendingCamera);out.putBoolean("askingTest",pendingTest);out.putBoolean("askingTesla",pendingTesla);
         super.onSaveInstanceState(out);
     }
     private boolean firstResume=true;
+    void emergency(){
+        pendingCamera=pendingTest=pendingTesla=false;
+        DisplayService.emergency(this);
+        info="已紧急停止，打开应用时联动已关闭";
+        refresh();
+    }
+    boolean changedBuild(){return Hardware.needsReview(this);}
     @Override protected void onResume(){
         super.onResume();live=true;reload();resumeCamera();
         if(firstResume){
             firstResume=false;
+            if(DisplayService.recover(this))info="上次运行未正常结束，自动启动已关闭。请驻车检查。";
+            if(changedBuild())store.edit().putBoolean("launch_link",false).apply();
             if(store.getBoolean("launch_link",false)&&target==FLOAT&&camera&&overlay.allowed
                     &&DisplayService.running==null&&!waiting()&&!pendingCamera
                     &&Build.FINGERPRINT.equals(store.getString("checked_build",""))){
-                ui.post(()->{if(live&&!busy()&&DisplayService.running==null)toggle();});
+                ui.post(()->{if(live&&!busy()&&DisplayService.running==null&&store.getBoolean("launch_link",false)&&!changedBuild())toggle();});
             }
         }
         if((tab==REPORT||!advanced)&&scale>0)redraw();
@@ -173,6 +185,12 @@ public final class Main extends Panel {
             car.setOnClickListener(v->{alternate=!alternate;redraw();});
             block(457,629,alternate?12:36,12,alternate?soft:accent,6,0);
             block(alternate?481:505,629,alternate?36:12,12,alternate?accent:soft,6,0);
+            for(int i=1;i<=2;i++){
+                int side=i;
+                key(i==1?125:597,597,245,i==1?"左后区域":"右后区域",()->{
+                    selectTestSide(side);navigate(1);
+                });
+            }
         }else if(section==1){
             block(78,174,816,526,base,34,0);
             label(128,206,700,65,"测试方向",32,ink,true);
@@ -208,7 +226,7 @@ public final class Main extends Panel {
             String[] rows={"相机","中控悬浮窗","应用版本"};
             for(int i=0;i<3;i++){
                 label(126,321+105*i,364,80,rows[i],29,ink,true);
-                TextView value=label(550,321+105*i,300,80,"v0.5.3",28,soft,false);
+                TextView value=label(550,321+105*i,300,80,"v1.0.0",28,soft,false);
                 if(i==0)cameraState=value;
                 if(i==1)overlayState=value;
             }
@@ -250,6 +268,8 @@ public final class Main extends Panel {
                 paint(key(954+i*207,40,196,names[i],()->setThemeMode(choice)),theme==i);
             }
         }else{
+            TextView emergency=key(78,40,234,"紧急停止",this::emergency);
+            emergency.setTextColor(night?RED:0xffac2436);
             TextView themeButton=key(1252,40,312,"◐  "+names[theme]+(theme==0?(night?" · 夜":" · 日"):""),()->setThemeMode((theme+1)%3));
             themeButton.setContentDescription("切换主题，当前"+names[theme]+(night?"，夜间":"，日间"));
         }
@@ -304,7 +324,7 @@ public final class Main extends Panel {
                 detail=overlay.allowed?"悬浮窗已授权":"悬浮窗待授权";
                 break;
             default:
-                title=active?"停止显示":"开启打灯联动";
+                title=active?"停止显示":changedBuild()?"驻车复核 · 60 秒":"开启打灯联动";
                 Playback p=current();
                 detail=waiting()?"正在启动":test?"手动测试 · "+SIDE[svc.side==2?2:1]:
                     svc!=null&&svc.teslaOpen?"全屏后视":p!=null&&p.auto?
@@ -318,6 +338,7 @@ public final class Main extends Panel {
         if(svc!=null&&svc.engine!=null&&svc.engine.lamp!=null&&svc.engine.lamp.reversing&&section<2)
             detail=svc.engine.lamp.gearState;
         if(test&&section<2)detail+=" · "+svc.remainingTestSeconds()+" 秒";
+        if(svc!=null&&svc.reviewUntil>0&&section==0)detail="复核 "+svc.reviewSeconds()+" 秒 · "+detail;
         if(section==0){
             boolean warning=!active&&(!camera||target==FLOAT&&!overlay.allowed||!trace.get("failure").isEmpty());
             mode.setTextColor(warning||test?(ink==WHITE?0xffffbd77:0xff995000):active?(ink==WHITE?SEA:0xff006556):soft);
@@ -341,12 +362,11 @@ public final class Main extends Panel {
             (camera?"相机已授权":"相机待授权")+"     /     "+(overlay.allowed?"悬浮窗已授权":"悬浮窗待授权");
         if(svc!=null&&svc.engine!=null&&svc.engine.lamp!=null)
             note=svc.engine.lamp.gearState+"   /   "+note;
-        String checked=store.getString("checked_build","");
-        if(!active&&!checked.isEmpty()&&!checked.equals(Build.FINGERPRINT))
-            note="系统版本变化，已暂停自动联动。请先进入设备检测复核。";
+        if(!active&&changedBuild())
+            note="系统已变化，自动启动已关闭。请先在首页驻车复核，再到设备检测记录版本。";
         if(section==0&&!active&&failure.isEmpty()&&
-            (checked.isEmpty()||checked.equals(Build.FINGERPRINT))&&info.isEmpty())
-            note="驻车研究版   ·   点击车图切换视角";
+            !changedBuild()&&info.isEmpty())
+            note="1.0.0 候选版   ·   点击车图切换视角，选择区域进入影像页";
         text(liveNote,note);
     }
 
@@ -631,6 +651,7 @@ public final class Main extends Panel {
     }
     private void selectTestSide(int s){
         testSide=s==2?2:1;
+        previewSide=testSide;
         DisplayService f=DisplayService.running;
         if(f!=null&&f.isTestShowing())f.setTestDisplay(true,testSide);
         info="当前调试侧："+SIDE[testSide]+(splitMode?"（拆分模式：仅调该侧）":"（同步锁定：左右联动）");
@@ -1018,6 +1039,7 @@ public final class Main extends Panel {
             refresh();return;
         }
         reload();info="";
+        if(changedBuild()&&(advanced||target!=FLOAT)){info="请先在高级面板选中控悬浮，再返回首页驻车复核";studio(1);return;}
         trace.begin(true,true,0);
         if(!camera){pendingCamera=true;askCamera();return;}
         if(target==FLOAT){
@@ -1110,7 +1132,7 @@ public final class Main extends Panel {
         lines(304,y,1260,62,value,23,fg,2);
     }
     private void makeReport(){
-        title(NAME[target]+"诊断","24款001补盲   /   v0.5.3   ·   "+Trace.now());
+        title(NAME[target]+"诊断","24款001补盲   /   v1.0.0   ·   "+Trace.now());
         label(620,29,454,64,"已定格   ·   请驻车拍下整屏",27,SEA,true);
         button(1094,23,286,74,"详细记录",26,this::moreReport);
         tone(button(1396,23,198,74,"返回",27,this::back),2);

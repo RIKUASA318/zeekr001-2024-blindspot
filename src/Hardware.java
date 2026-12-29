@@ -11,6 +11,11 @@ import android.os.Process;
 import java.util.ArrayList;
 
 final class Hardware {
+    static boolean needsReview(Context c){
+        SharedPreferences p=prefs(c);
+        String baseline=p.getString("checked_build",p.getString("first_build",""));
+        return !baseline.isEmpty()&&!baseline.equals(android.os.Build.FINGERPRINT);
+    }
     static final String CONTROLLER="com.zeekr.android.permissioncontroller";
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("001.hud24",Context.MODE_PRIVATE);}
     static boolean camera(Context c){

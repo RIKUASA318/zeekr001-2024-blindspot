@@ -36,6 +36,7 @@ stub("android.os.Bundle",'''public int getInt(String k,int d){return d;} public 
 make("android.os.IBinder","public interface IBinder{}")
 stub("android.Manifest",'public static class permission{public static String CAMERA="android.permission.CAMERA";}')
 stub("android.content.SharedPreferences",'''java.util.Map<String,Object> values=new java.util.HashMap<>();
+    public java.util.Map<String,Object> getAll(){return new java.util.HashMap<>(values);}
     public String getString(String k,String d){return (String)values.getOrDefault(k,d);}
     public int getInt(String k,int d){return (int)values.getOrDefault(k,d);}
     public boolean contains(String k){return values.containsKey(k);}
@@ -43,6 +44,7 @@ stub("android.content.SharedPreferences",'''java.util.Map<String,Object> values=
     public float getFloat(String k,float d){return (float)values.getOrDefault(k,d);}
     public Editor edit(){return new Editor();}
     public class Editor{
+        public Editor remove(String k){values.remove(k);return this;}
         public Editor putInt(String k,int v){values.put(k,v);return this;}
         public Editor putFloat(String k,float v){values.put(k,v);return this;}
         public Editor putBoolean(String k,boolean v){values.put(k,v);return this;}

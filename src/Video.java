@@ -110,6 +110,7 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
     private long timestamp = Long.MIN_VALUE, rearTimestamp = Long.MIN_VALUE;
     private volatile long lastDraw, first, lastFrame, rearLastFrame;
     private volatile int count, side;
+    private volatile long longestGap;
     private volatile Capture capture, rearCapture;
     private volatile boolean teslaMode, forceRearTile8;
     private volatile String rearTag = "";
@@ -247,7 +248,7 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
 
             GLES20.glClearColor(.047f, .075f, .11f, 1f);
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
-            EGL14.eglSwapBuffers(eglDisplay, mainSurface);
+            present(mainSurface);
 
             if (pendingHudSt != null) attachHud(pendingHudSt, pendingHudW, pendingHudH);
             capture = new Capture(manager, status);
@@ -289,7 +290,7 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
     private void drawFrame() {
         if (stopped.get() || program == 0 || capture == null || mainSurface == EGL14.EGL_NO_SURFACE || width < 4 || height < 4) return;
         try {
-            if (!EGL14.eglMakeCurrent(eglDisplay, mainSurface, mainSurface, eglContext)) return;
+            if (!EGL14.eglMakeCurrent(eglDisplay, mainSurface, mainSurface, eglContext)) throw new IllegalStateException("主画面绑定失败");
             lastDraw = SystemClock.elapsedRealtime();
             boolean changed = false;
             if (pending.getAndSet(false)) {
@@ -315,7 +316,7 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
                 GLES20.glDisable(GLES20.GL_BLEND);
                 GLES20.glClearColor(.047f, .075f, .11f, 1f);
                 GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
-                EGL14.eglSwapBuffers(eglDisplay, mainSurface);
+                present(mainSurface);
                 return;
             }
             if (teslaMode) {
@@ -328,15 +329,16 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
                     renderToCurrent(width, height, crop, a, size, .047f, .075f, .11f);
                 }
             }
-            EGL14.eglSwapBuffers(eglDisplay, mainSurface);
+            present(mainSurface);
 
             if (!teslaMode && hudSurface != EGL14.EGL_NO_SURFACE && hudW >= 4 && hudH >= 4) {
                 if (EGL14.eglMakeCurrent(eglDisplay, hudSurface, hudSurface, eglContext)) {
                     // HUD renders from its own independent left/right effective baseline+offset config.
                     renderView(hudW, hudH, FULL_CROP, hudCfgL, hudCfgR, hudFitMode, size, 0f, 0f, 0f);
-                    EGL14.eglSwapBuffers(eglDisplay, hudSurface);
-                }
-                EGL14.eglMakeCurrent(eglDisplay, mainSurface, mainSurface, eglContext);
+                    present(hudSurface);
+                } else throw new IllegalStateException("投影画面绑定失败");
+                if (!EGL14.eglMakeCurrent(eglDisplay, mainSurface, mainSurface, eglContext))
+                    throw new IllegalStateException("主画面恢复失败");
             }
 
             int error = GLES20.glGetError();
@@ -344,6 +346,7 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
             if (changed) {
                 long now = SystemClock.elapsedRealtime();
                 if (first == 0) first = now;
+                if(lastFrame>0)longestGap=Math.max(longestGap,now-lastFrame);
                 lastFrame = now; count++;
             }
         } catch (RuntimeException e) {
@@ -557,10 +560,14 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
         if (last > 0 && now - last > MAX_FRAME_AGE_MS) return "8 号画面中断 " + (now - last) + " ms";
         return "";
     }
+    private void present(EGLSurface surface){
+        if(!EGL14.eglSwapBuffers(eglDisplay,surface))
+            throw new IllegalStateException("画面提交失败 0x"+Integer.toHexString(EGL14.eglGetError()));
+    }
     String summary() {
         Capture c = capture;
         if (c == null) return "等待渲染窗口";
-        return (c.size == null ? "" : c.size + "   ") + (first == 0 ? c.state : "首帧 " + (first - startTime) + " ms   " + count + " 帧");
+        return (c.size == null ? "" : c.size + "   ") + (first == 0 ? c.state : "首帧 " + (first - startTime) + " ms   " + count + " 帧 · 最大间隔 " + longestGap + " ms");
     }
 
     void stop() {
