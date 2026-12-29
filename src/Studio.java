@@ -193,7 +193,7 @@ public final class Studio extends Panel {
             "。上次记录 "+prefs.getString("checked_display","—")+"   "+prefs.getString("checked_time","—")+"\n请核对环视 #8、后视 #3 和副屏。枚举成功不代表能取流。";
     }
     void files(){
-        label(110,184,900,70,"本地配置   /   001补盲  2.2.1 候选版",32,WHITE,true);
+        label(110,184,900,70,"本地配置   /   001补盲  2.2.2 候选版",32,WHITE,true);
         if(ConfigStore.available(prefs))button(1020,180,479,80,"恢复导入前配置",25,()->{
             if(!idle())return;
             dialogBuilder().setTitle("恢复上次导入前的配置？")
@@ -370,7 +370,7 @@ public final class Studio extends Panel {
         DisplayService f=DisplayService.running;
         Playback p=f==null?null:f.engine;
         Lamp g=p==null?null:p.auto?p.lamp:p.guard;
-        return "001 2.2.1   最近自检 "+lastProbe+"\nAndroid API "+Build.VERSION.SDK_INT+"\n相机权限 "+Hardware.camera(this)+
+        return "001 2.2.2   最近自检 "+lastProbe+"\nAndroid API "+Build.VERSION.SDK_INT+"\n相机权限 "+Hardware.camera(this)+
             "\n悬浮权限 "+new Hardware.Overlay(this).allowed+"\n需复核 "+Hardware.needsReview(this)+
             "\nHUD 启用 "+Hardware.hudEnabled(this)+"\n有实时画面 "+(p!=null&&p.hasImage())+
             "\n有效非倒挡 "+(g!=null&&g.safe(false))+"\n灯态 "+(p!=null&&p.lamp!=null?p.lamp.logic.counts():"未监听")+

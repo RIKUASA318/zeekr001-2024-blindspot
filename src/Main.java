@@ -205,16 +205,16 @@ public final class Main extends Panel {
             for(int i=0;i<2;i++){
                 int side=i+1;
                 String prefix=i==0?"fan_l_":"fan_r_";
-                int x=i==0?90:602;
+                int x=i==0?150:572;
                 ImageView area=new ImageView(this);
                 beams[i]=new ImageView(this);
                 if(carView==0){
                     area.setImageResource(asset(prefix+(ink==WHITE?"night":"day")));
                     beams[i].setImageResource(asset(prefix+"lit"));
-                    place(area,x,320,280,320);place(beams[i],x,320,280,320);
+                    place(area,x,320,250,320);place(beams[i],x,320,250,320);
                     area.setOnClickListener(v->pickArea(side));
                 }
-                TextView t=label(i==0?142:650,carView==0?487:594,180,80,i==0?"左后区域":"右后区域",25,ink,true);
+                TextView t=label(carView==0?(i==0?185:607):(i==0?142:650),carView==0?501:594,180,80,i==0?"左后区域":"右后区域",25,ink,true);
                 directions[i]=t;t.setGravity(Gravity.CENTER);t.setFocusable(true);
                 t.setOnClickListener(v->pickArea(side));
             }
@@ -225,7 +225,7 @@ public final class Main extends Panel {
             }
             ImageView car=new ImageView(this);
             car.setImageResource(asset(new String[]{"overhead","car","front"}[carView]));
-            if(carView==0)place(car,356,143,260,520);else place(car,42,134,890,450);
+            if(carView==0)place(car,365,143,242,520);else place(car,42,134,890,450);
             car.setContentDescription("切换车辆视角");
             car.setFocusable(true);
             car.setOnClickListener(v->{carView=(carView+1)%3;redraw();});
@@ -277,7 +277,7 @@ public final class Main extends Panel {
             for(int i=0;i<3;i++){
                 if(i>0)block(126,309+105*i,714,2,surface,1,0);
                 label(126,321+105*i,364,80,rows[i],29,ink,true);
-                TextView value=label(550,321+105*i,300,80,"v2.2.1",28,soft,false);
+                TextView value=label(550,321+105*i,300,80,"v2.2.2",28,soft,false);
                 value.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
                 if(i==0)cameraState=value;
                 if(i==1)overlayState=value;
@@ -1222,7 +1222,7 @@ public final class Main extends Panel {
         lines(304,y,1260,62,value,23,fg,2);
     }
     private void makeReport(){
-        title(NAME[target]+"诊断","24款001补盲   /   v2.2.1   ·   "+Trace.now());
+        title(NAME[target]+"诊断","24款001补盲   /   v2.2.2   ·   "+Trace.now());
         label(620,29,454,64,"已定格   ·   请驻车拍下整屏",27,SEA,true);
         button(1094,23,286,74,"详细记录",26,this::moreReport);
         tone(button(1396,23,198,74,"返回",27,this::back),2);
