@@ -1,0 +1,16 @@
+001补盲 3.0.0 · 本地模拟测试，8h 为模拟时间。未连接车辆，未验收实车功能。Studio 原生界面未在 JVM 运行。
+PASS  2880 route / display / grant combinations. No cross-display retry.
+PASS  left, right, double, blink gaps, idle, dropout, unknown states, anti-replay.
+PASS  10,000 dashboard, 10,000 floating window, HUD centerline symmetry, Fab, and independent view cases.
+PASS 10000 simulated left/right, stale signal and hazard cycles
+PASS backup, invalid imports, 4 delay profiles, stale samples
+PASS simulated 8h at 80ms, hold=800ms, 2400 cycles
+PASS simulated 8h at 80ms, hold=1000ms, 2400 cycles
+PASS simulated 8h at 80ms, hold=1500ms, 2400 cycles
+PASS simulated 8h at 80ms, hold=2000ms, 2400 cycles
+JVM activity / service simulation OK: V10 floating ball, RearActivity 3-cam, HUD Presentation & left-mirror, baseline/offsets and defaults.
+网页交互测试通过，HUD 重叠标红与移出恢复检查通过
+Signer #1 certificate SHA-256 digest: 2fd6caa24a96497139564fb7133d9789d6a5ef5c9fcc4ecb12c24bda76be11a3
+package: name='io.github.rikuasa318.zeekr001blindspot' versionCode='17' versionName='3.0.0' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
+PASS release checks: 9 permissions, 227 classes, no embedded web URLs or known vehicle setter references
+150b5a276f2006aa70a0588f123b12762ca90ccc40384af66ca9fc2313ac5390  ../artifacts/zeekr001-2024-blindspot-3.0.0.apk
