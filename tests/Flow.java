@@ -48,6 +48,12 @@ public class Flow {
     static void light(int code,long ms){Car.code=code;Handler.advance(ms);}
     public static void main(String[] args){
         init();assert a.target==FLOAT;
+        int[] lDraft=HUD_DEFAULT.clone();lDraft[2]=5;lDraft[6]=120;
+        Hardware.savePair(a,HUD_DEFAULT,lDraft,true);
+        assert Hardware.hudFor(a,1)[2]==5 && Hardware.hudFor(a,1)[6]==120;
+        assert Hardware.hudFor(a,2)[2]==83 && !Hardware.mirrorFor(a,1);
+        Hardware.savePair(a,HUD_DEFAULT,lDraft,false);
+        assert Hardware.hudFor(a,1)[2]==83;
         Box splitBox=Hardware.box(a);
         Hardware.prefs(a).edit().putBoolean("split_pos",true).apply();
         splitBox.locked=true;Preferences.position(a,splitBox,1);int startX=splitBox.x;

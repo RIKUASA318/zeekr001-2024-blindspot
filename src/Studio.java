@@ -17,13 +17,42 @@ public final class Studio extends Panel {
     private int tab;
     private String note="";
     private int[] cfg;
+    private int[] right,other;
+    private boolean split;
+    private void loadDraft(){
+        split=Hardware.split(this);
+        right=Hardware.hudBox(this);
+        other=Hardware.hudFor(this,1);
+        if(Hardware.mirrorFor(this,1))other[2]=100-other[2];
+    }
+    private boolean dirty(){
+        return split!=Hardware.split(this)||!Arrays.equals(right,Hardware.hudBox(this))
+            ||(split&&!Arrays.equals(other,Hardware.hudFor(this,1)));
+    }
+    private void leave(int next){
+        Runnable go=()->{if(next<0)finish();else{loadDraft();tab=next;note="";redraw();}};
+        if(tab==3&&dirty())new AlertDialog.Builder(this).setMessage("放弃未保存的投影调整？")
+            .setNegativeButton("继续调整",null).setPositiveButton("放弃",(d,i)->go.run()).show();
+        else go.run();
+    }
+    @Override public void onBackPressed(){leave(-1);}
+    @Override protected void onSaveInstanceState(Bundle b){
+        super.onSaveInstanceState(b);
+        b.putInt("tab",tab);b.putBoolean("left",left);b.putBoolean("split",split);
+        b.putIntArray("right",right);b.putIntArray("other",other);
+    }
+    private String status(Point size,int[] rect){
+        return "X "+rect[0]+"   Y "+rect[1]+"    "+rect[2]+" × "+rect[3]+" px    "+cfg[6]+"%    "+
+            (rect[0]<size.x*.4f?"注意：与左侧参考区重叠":"未进入左侧参考区");
+    }
     private boolean left;
     private TextView footer;
     @Override protected void onCreate(Bundle b){
         super.onCreate(b);
         prefs=Hardware.prefs(this);
         tab=clamp(getIntent().getIntExtra("tab",0),0,3);
-        cfg=Hardware.hudBox(this);
+        loadDraft();left=getIntent().getBooleanExtra("left",false);
+        if(b!=null&&b.containsKey("right")){tab=b.getInt("tab");left=b.getBoolean("left");split=b.getBoolean("split");right=b.getIntArray("right");other=b.getIntArray("other");}
     }
     @Override protected void onResume(){super.onResume();if(scale>0)redraw();}
     void message(String s){note=s;if(footer!=null)text(footer,s);}
@@ -32,11 +61,11 @@ public final class Studio extends Panel {
         page.removeAllViews();
         light=!Main.useNight(prefs.getInt("theme_mode",0),getResources().getConfiguration().uiMode);
         page.setBackgroundColor(color(BG));
-        button(64,36,210,82,"‹ 返回",29,this::finish);
+        button(64,36,210,82,"‹ 返回",29,()->leave(-1));
         String[] names={"悬浮窗","设备检测","备份与更新","投影校准"};
         for(int i=0;i<4;i++){
             int index=i;
-            tone(button(320+i*315,36,295,82,names[i],27,()->{tab=index;note="";redraw();}),i==tab?4:0);
+            tone(button(320+i*315,36,295,82,names[i],27,()->{if(index!=tab)leave(index);}),i==tab?4:0);
         }
         block(64,150,1512,602,CARD,32,LINE);
         switch(tab){case 0:appearance();break;case 1:checks();break;case 2:files();break;default:calibrate();}
@@ -127,7 +156,7 @@ public final class Studio extends Panel {
             "。预设为 8295 / OS 7.2.5，环视 #8，后视 #3。能枚举摄像头不代表能取流。仅自动联动尝试读取挡位。";
     }
     void files(){
-        label(110,184,1350,70,"本地配置   /   001补盲  0.5.1",32,WHITE,true);
+        label(110,184,1350,70,"本地配置   /   001补盲  0.5.2",32,WHITE,true);
         button(110,283,675,90,"导出配置",28,()->document(true));
         button(824,283,675,90,"导入配置",28,()->{if(idle())document(false);});
         boolean hint=prefs.getBoolean("boot_hint",false);
@@ -215,7 +244,7 @@ public final class Studio extends Panel {
                                     if(v instanceof Integer i)e.putInt(k,i);
                                     if(v instanceof Float f)e.putFloat(k,f);
                                 });
-                                e.apply();cfg=Hardware.hudBox(this);note="已导入，请驻车复核画面方向与位置";redraw();
+                                e.apply();loadDraft();note="已导入，请驻车复核画面方向与位置";redraw();
                             }).show();
                     });
                 }
@@ -227,12 +256,14 @@ public final class Studio extends Panel {
         Point size=new Point();if(d!=null)d.getRealSize(size);
         boolean real=size.x>0&&size.y>0;
         if(!real){size.x=1024;size.y=576;}
-        boolean mirror=left&&Hardware.hudLeftMirror(this);
+        cfg=left&&split?other:right;
+        boolean mirror=left&&!split&&Hardware.hudLeftMirror(this);
         float fit=Math.min(925f/size.x,470f/size.y);
         int w=Math.round(size.x*fit),h=Math.round(size.y*fit);
         int x=580-w/2,y=465-h/2;
-        label(110,165,950,60,(real?"副屏 ":"示例 ")+size.x+" × "+size.y+"     "+(left?"左后":"右后")+(mirror?" · 左右镜像":"")+"    "+cfg[6]+"%",25,WHITE,true);
+        label(110,165,950,60,(real?"副屏 ":"示例 ")+size.x+" × "+size.y+"     "+(left?"左后":"右后")+(mirror?" · 左右镜像":"")+"    拖动定位 · 双指缩放",25,WHITE,true);
         block(x,y,w,h,0xff142942,12,0);
+        block(x,y,Math.round(w*.4f),h,0xff77532b,10,0);
         int[] r=hudRect(size.x,size.y,cfg,mirror);
         View frame=new View(this);
         frame.setBackground(shape(0xff307be0,9,0xff8bcaff));
@@ -256,20 +287,34 @@ public final class Studio extends Panel {
                 FrameLayout.LayoutParams lp=(FrameLayout.LayoutParams)frame.getLayoutParams();
                 lp.width=px(rect[2]*fit);lp.height=px(rect[3]*fit);
                 lp.leftMargin=dx+px(x+rect[0]*fit);lp.topMargin=dy+px(y+rect[1]*fit);frame.setLayoutParams(lp);
+                message(status(size,rect)+"\n琥珀色为车速、导航避让示意，非实测。请驻车核对。");
                 if(a==MotionEvent.ACTION_UP||a==MotionEvent.ACTION_CANCEL)redraw();
                 return true;
             }
         });
-        button(1080,195,440,80,left?"预览右侧":"预览左侧",26,()->{left=!left;redraw();});
-        button(1080,300,210,80,"缩小",26,()->{setHud(cfg,6,cfg[6]-5);redraw();});
-        button(1310,300,210,80,"放大",26,()->{setHud(cfg,6,cfg[6]+5);redraw();});
-        button(1080,405,440,80,"恢复推荐位置",26,()->{cfg=HUD_DEFAULT.clone();redraw();});
-        button(1080,510,440,80,"撤销未保存调整",26,()->{cfg=Hardware.hudBox(this);redraw();});
-        tone(button(1080,615,440,80,"保存投影位置",26,()->{
-            Hardware.saveHudBox(this,cfg);
+        tone(button(1080,175,210,70,"左后",26,()->{left=true;redraw();}),left?4:0);
+        tone(button(1310,175,210,70,"右后",26,()->{left=false;redraw();}),left?0:4);
+        button(1080,255,440,70,split?"左右独立 · 点按合并":"左右联动 · 点按分开",25,()->{
+            if(split)new AlertDialog.Builder(this).setMessage("以右侧参数重新联动？左侧独立位置将被替换。")
+                .setNegativeButton("取消",null).setPositiveButton("联动",(dialog,i)->{split=false;redraw();}).show();
+            else{other=right.clone();if(Hardware.hudLeftMirror(this))other[2]=100-other[2];split=true;redraw();}
+        });
+        String[] corners={"左上","右上","左下","右下"};
+        for(int i=0;i<4;i++){
+            int k=i;
+            button(1080+i%2*230,335+i/2*80,210,70,corners[i],25,()->{
+                cfg[2]=((k%2==0)^mirror)?5:95;cfg[3]=k<2?5:95;redraw();
+            });
+        }
+        button(1080,495,210,70,"− 5%",26,()->{setHud(cfg,6,cfg[6]-5);redraw();});
+        button(1310,495,210,70,"＋ 5%",26,()->{setHud(cfg,6,cfg[6]+5);redraw();});
+        button(1080,575,210,70,"推荐位置",25,()->{for(int i:Hardware.POSITION)cfg[i]=HUD_DEFAULT[i];redraw();});
+        button(1310,575,210,70,"撤销全部",25,()->{loadDraft();redraw();});
+        tone(button(1080,655,440,70,"保存两侧位置",26,()->{
+            Hardware.savePair(this,right,other,split);
             DisplayService f=DisplayService.running;if(f!=null)f.syncHud();
-            message("已保存，请驻车核对实际投影");
+            message(status(size,hudRect(size.x,size.y,cfg,mirror))+"\n已保存。参考区非实测，请驻车核对两侧是否遮挡原厂信息。");
         }),4);
-        note="在深色区域拖动或双指缩放。位置自动限制在屏幕内，左右共用参数。"+(r[0]<size.x/2?"注意左侧车速、导航遮挡。":"请核对原厂信息是否被遮挡。");
+        note=status(size,r)+"\n琥珀色为车速、导航避让示意，非实测。请驻车核对。";
     }
 }

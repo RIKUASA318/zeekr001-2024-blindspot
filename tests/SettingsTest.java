@@ -5,6 +5,7 @@ public class SettingsTest{
     public static void main(String[] args)throws Exception{
         ByteArrayOutputStream data=new ByteArrayOutputStream();
         Map<String,Object> m=new HashMap<>(Map.of("theme_mode",2,"size",.3f,"lock",true,"hb0",35,"left2",.99f));
+        m.put("hud_split",true);m.put("hl2",5);m.put("hl3",95);m.put("hl6",120);
         m.put("checked_build","private");m.put("boot_hint",true);
         SettingsFile.write(m,data);m.remove("checked_build");m.remove("boot_hint");
         assert SettingsFile.read(new ByteArrayInputStream(data.toByteArray())).equals(m);

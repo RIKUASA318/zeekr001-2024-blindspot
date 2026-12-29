@@ -193,12 +193,12 @@ public final class Main extends Panel {
             Point dim=new Point();if(screen!=null)screen.getRealSize(dim);
             boolean known=dim.x>0&&dim.y>0;
             if(!known){dim.x=1024;dim.y=576;}
-            boolean mirror=previewSide==1&&Hardware.hudLeftMirror(this);
+            boolean mirror=Hardware.mirrorFor(this,previewSide);
             label(124,202,710,65,(known?dim.x+" × "+dim.y:"未连接 · 示例")+"   /   "+SIDE[previewSide]+(mirror?" · 镜像":""),26,WHITE,true);
             float fit=Math.min(640f/dim.x,305f/dim.y);
             int x=486-Math.round(dim.x*fit/2),y=427-Math.round(dim.y*fit/2);
             block(x,y,Math.round(dim.x*fit),Math.round(dim.y*fit),0xff213652,22,0);
-            int[] rect=Policy.hudRect(dim.x,dim.y,Hardware.hudBox(this),mirror);
+            int[] rect=Policy.hudRect(dim.x,dim.y,Hardware.hudFor(this,previewSide),mirror);
             block(x+Math.round(rect[0]*fit),y+Math.round(rect[1]*fit),Math.round(rect[2]*fit),Math.round(rect[3]*fit),0xff307be0,9,0xff8bcaff);
             key(130,596,337,"预览左侧",()->{previewSide=1;redraw();});
             key(500,596,337,"预览右侧",()->{previewSide=2;redraw();});
@@ -208,7 +208,7 @@ public final class Main extends Panel {
             String[] rows={"相机","中控悬浮窗","应用版本"};
             for(int i=0;i<3;i++){
                 label(126,321+105*i,364,80,rows[i],29,ink,true);
-                TextView value=label(550,321+105*i,300,80,"v0.5.1",28,soft,false);
+                TextView value=label(550,321+105*i,300,80,"v0.5.2",28,soft,false);
                 if(i==0)cameraState=value;
                 if(i==1)overlayState=value;
             }
@@ -224,7 +224,7 @@ public final class Main extends Panel {
     }
 
     private void studio(int tab){
-        startActivity(new Intent(this,Studio.class).putExtra("tab",tab));
+        startActivity(new Intent(this,Studio.class).putExtra("tab",tab).putExtra("left",previewSide==1));
     }
     private void setThemeMode(int choice){
         store.edit().putInt("theme_mode",choice).apply();
@@ -682,6 +682,7 @@ public final class Main extends Panel {
         pickHud(true);
     }
     private void toggleHudLeftMirror(){
+        if(Hardware.split(this)){studio(3);return;}
         boolean next=!Hardware.hudLeftMirror(this);
         Hardware.setHudLeftMirror(this,next);
         info=next?"已开启左转 HUD 左侧对称（HUD覆盖不完美）：左转向按当前 HUD 位置沿中线对称显示在左侧":"已关闭左转对称：左右转向均显示在当前 HUD 位置";
@@ -801,6 +802,7 @@ public final class Main extends Panel {
             info=hasUserDef?"已恢复为你保存的默认值":"尚未自定义默认，已恢复至初始默认值";
         }
         Hardware.save(this,dash);
+        Hardware.restoreSplit(this,initial);
         Hardware.saveHudBox(this,hudBox);
         Hardware.setHudLeftMirror(this,initial?false:Hardware.userHudLeftMirror(this));
         Hardware.setBaselineReady(this,baselineReady);
@@ -920,9 +922,9 @@ public final class Main extends Panel {
                 int hid=Hardware.hudDisplay(this);Display hd=Hardware.findDisplay(this,hid);
                 int cw=1024,ch=576;
                 if(hd!=null){Point p=new Point();hd.getRealSize(p);if(p.x>0&&p.y>0){cw=p.x;ch=p.y;}}
-                boolean mirrorL=Hardware.hudLeftMirror(this)&&testSide==1;
-                int[] hr=Policy.hudRect(cw,ch,hudBox,mirrorL);
-                text(panelInfo,(baselineReady?"已设基线 · HUD独立偏移":"初始统一 · 校准后设基线")+"\nHUD "+(mirrorL?"左对称 ":"")+hr[2]+"×"+hr[3]+" @"+hr[0]+","+hr[1]+" ("+hudBox[6]+"%) · "+modeTag);
+                boolean mirrorL=Hardware.mirrorFor(this,testSide);
+                int[] hr=Policy.hudRect(cw,ch,Hardware.hudFor(this,testSide),mirrorL);
+                text(panelInfo,(baselineReady?"已设基线 · HUD独立偏移":"初始统一 · 校准后设基线")+"\nHUD "+(mirrorL?"左对称 ":"")+hr[2]+"×"+hr[3]+" @"+hr[0]+","+hr[1]+" ("+Hardware.hudFor(this,testSide)[6]+"%) · "+modeTag);
             }else{
                 text(panelInfo,(baselineReady?"已设基线 · 中控独立偏移":"初始统一 · 校准后设基线")+"\n"+modeTag+" · 界面展示相对偏移量");
             }
@@ -946,7 +948,7 @@ public final class Main extends Panel {
         }
         if(hudLeftBtn!=null){
             boolean leftM=Hardware.hudLeftMirror(this);
-            text(hudLeftBtn,leftM?"左转对称左显：开  ✓\n（HUD覆盖不完美）":"左转对称左显：关\n（HUD覆盖不完美）");
+            text(hudLeftBtn,Hardware.split(this)?"左右独立 · 校准\n滑杆调右侧位置":leftM?"左转对称左显：开  ✓\n（HUD覆盖不完美）":"左转对称左显：关\n（HUD覆盖不完美）");
             tone(hudLeftBtn,leftM?1:0);enable(hudLeftBtn,!wait);
         }
         if(fabSwitch!=null){
@@ -1107,7 +1109,7 @@ public final class Main extends Panel {
         lines(304,y,1260,62,value,23,fg,2);
     }
     private void makeReport(){
-        title(NAME[target]+"诊断","24款001补盲   /   v0.5.1   ·   "+Trace.now());
+        title(NAME[target]+"诊断","24款001补盲   /   v0.5.2   ·   "+Trace.now());
         label(620,29,454,64,"已定格   ·   请驻车拍下整屏",27,SEA,true);
         button(1094,23,286,74,"详细记录",26,this::moreReport);
         tone(button(1396,23,198,74,"返回",27,this::back),2);

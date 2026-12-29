@@ -5,8 +5,8 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 final class SettingsFile {
     static int type(String k){
-        if(k.matches("style|delay|curve|edge|opacity|theme_mode|tier|hb[0-6]|[ch][bo][LR]([0-9]|10)|d[0-8]"))return 1;
-        if(k.matches("split_pos|adaptive|lock|hud_left_mirror|view_split|base_ready"))return 2;
+        if(k.matches("style|delay|curve|edge|opacity|theme_mode|tier|hl[236]|hb[0-6]|[ch][bo][LR]([0-9]|10)|d[0-8]"))return 1;
+        if(k.matches("split_pos|adaptive|lock|hud_split|hud_left_mirror|view_split|base_ready"))return 2;
         if(k.matches("size|hsize|x|y|tileAspect|c[LRBT]|left[12]|top[12]"))return 3;
         return 0;
     }

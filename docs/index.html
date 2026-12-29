@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>001补盲 · 0.5.1 演示</title>
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>001补盲 · 0.5.2 演示</title>
 <style>
 *{box-sizing:border-box}body{margin:0;--bg:#f2f6fb;--card:white;--fg:#16263a;--muted:#516781;--fill:#e6eef8;--accent:#1463cf;background:var(--bg);color:var(--fg);font:26px 'Noto Sans CJK SC',sans-serif}
 body.dark{--bg:#0e121a;--card:#192537;--fg:#f4f6fc;--muted:#acbdd2;--fill:#243247;--accent:#2468c6}
@@ -27,6 +27,7 @@ nav{margin-right:auto;display:flex;gap:14px}nav button{width:243px}
 .car img{height:420px;cursor:pointer}
 #tools{position:absolute;top:0;left:0;width:1640px;height:900px;padding:42px 64px;background:var(--bg)}
 #tools button{padding:0 32px;height:74px}
+#tools #keys button{width:100%;min-width:0;padding:0 8px;font-size:25px}
 #tools>div{display:flex;gap:18px}
 #tools>div button{flex:1}
 #tools summary{display:block;margin:34px 0;border-radius:32px;background:var(--card);height:602px;padding:20px 40px}
@@ -73,7 +74,7 @@ const left=[
 '<aside class="car"><img id="car" onclick="flip()" src="'+cars[view]+'"><div class="dots"><i class="'+(view?'':'current')+'"></i><i class="'+(view?'current':'')+'"></i></div></aside>',
 '<aside><h2>测试方向</h2><div class="pair">'+['选左后','选右后'].map((s,j)=>'<button class="'+(j===side?'on':'')+'" onclick="side='+j+';show(1)">'+s+'</button>').join('')+'</div><button style="width:100%" onclick="tools(0)">悬浮窗设置</button></aside>',
 '<aside class="hud">示例　 /　 1024 × 576<div class="screen"><div></div></div><button onclick="project(1)">预览左侧</button><button onclick="project(0)">预览右侧</button></aside>',
-'<aside><h2>权限检查</h2>'+['相机','中控悬浮窗','应用版本'].map((s,j)=>'<div class="row"><b>'+s+'</b><span>'+(j===2?'v0.5.1':'待授权')+'</span></div>').join('')+'</aside>']
+'<aside><h2>权限检查</h2>'+['相机','中控悬浮窗','应用版本'].map((s,j)=>'<div class="row"><b>'+s+'</b><span>'+(j===2?'v0.5.2':'待授权')+'</span></div>').join('')+'</aside>']
 document.querySelector('article').innerHTML=left[i]+(i===0?'<section class="home"><h1>'+title+'</h1><p class="state">'+state+'</p><p>'+hint+'</p>':'<section><h1>'+title+'</h1><p>'+hint+'</p><p>'+(state||'当前选择　 /　 '+(side?'右后':'左后'))+'</p>')+actions.map(s=>'<button>'+s+'</button>').join('')+'</section>'
 document.querySelector('footer').innerHTML=['首页','影像','HUD','设置'].map((s,j)=>'<button class="'+(j===i?'on':'')+'" onclick="'+(j<4?'show('+j+')':'explain()')+'">'+s+'</button>').join('')
 document.querySelectorAll('section button').forEach(b=>b.onclick=()=>b.innerText==='查看影像'?show(1):b.innerText==='设备与权限'?show(3):b.innerText==='投影校准'?tools(3):explain())
@@ -84,6 +85,47 @@ const cars=['../res/drawable-nodpi/car.png','../res/drawable-nodpi/front.png']
 let view=0,selected=[0,0,0,0,2,0],position=402
 function flip(){view^=1;show(0)}
 function project(l){document.querySelector('.screen div').style.left=(l?68:335)+'px'}
+let hudSide=1,hudSaved={split:false,pos:[[83,48,76],[83,48,76]]},draft=structuredClone(hudSaved)
+function hudDemo(){
+ const pad=demo.querySelector('#pad'),box=pad.lastElementChild,grid=demo.querySelector('#keys')
+ const p=draft.pos[draft.split?hudSide:1]
+ function paint(saved=false){
+  const w=Math.round(1024*.32*p[2]/100),h=Math.round(576*.45*p[2]/100)
+  const x=Math.round((1024-w)*p[0]/100),y=Math.round((576-h)*p[1]/100)
+  Object.assign(box.style,{left:x/10.24+'%',top:y/5.76+'%',width:w/10.24+'%',height:h/5.76+'%'})
+  demo.querySelector('small').textContent='X '+x+'　 Y '+y+'　 '+w+' × '+h+' px　 '+p[2]+'%　　 '+(x<410?'注意：与左侧参考区重叠':'未进入左侧参考区')+(saved?'　·　本页已保存':'')
+ }
+ function key(label,action,active=false,wide=false){
+  const b=document.createElement('button')
+  b.textContent=label;b.className=active?'on':''
+  if(wide)b.style.gridColumn='span 2'
+  b.onclick=()=>{action();tools(3)}
+  grid.append(b)
+ }
+ ;['左后','右后'].forEach((s,i)=>key(s,()=>hudSide=i,hudSide===i))
+ key(draft.split?'左右独立 · 点按合并':'左右联动 · 点按分开',()=>{
+  if(draft.split&&!confirm('以右侧位置重新联动？'))return
+  draft.pos[0]=draft.pos[1].slice();draft.split=!draft.split
+ },false,true)
+ ;['左上','右上','左下','右下'].forEach((s,i)=>key(s,()=>{p[0]=i%2?95:5;p[1]=i<2?5:95}))
+ key('− 5%',()=>p[2]=Math.max(40,p[2]-5))
+ key('＋ 5%',()=>p[2]=Math.min(150,p[2]+5))
+ key('推荐位置',()=>p.splice(0,3,83,48,76))
+ key('撤销全部',()=>draft=structuredClone(hudSaved))
+ key('保存两侧位置',()=>{},true,true)
+ grid.lastChild.onclick=()=>{hudSaved=structuredClone(draft);paint(true)}
+ let start
+ pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);start=[e.clientX,e.clientY,...p]}
+ pad.onpointermove=e=>{
+  if(!pad.hasPointerCapture(e.pointerId))return
+  const r=pad.getBoundingClientRect(),b=box.getBoundingClientRect()
+  const bound=n=>Math.max(0,Math.min(100,Math.round(n)))
+  p[0]=bound(start[2]+100*(e.clientX-start[0])/(r.width-b.width))
+  p[1]=bound(start[3]+100*(e.clientY-start[1])/(r.height-b.height))
+  paint()
+ }
+ paint()
+}
 function tools(t){
  demo.hidden=false
  const tabs=['悬浮窗','设备检测','备份与更新','投影校准']
@@ -91,16 +133,14 @@ function tools(t){
  let body=sets.map(([name,...opts],i)=>'<div class="r"><b>'+name+'</b>'+opts.map((label,j)=>'<button class="'+(selected[i]===j?'on':'')+'" onclick="selected['+i+']='+j+';tools(0)">'+label+'</button>').join('')+'</div>').join('')
  if(t===1)body=['系统构建','摄像头与悬浮窗','灯光信号','挡位状态','当前影像','HUD 副屏'].map(a=>'<div class="r"><b>'+a+'</b><span>网页演示 · 未连接车辆</span></div>').join('')
  if(t===2)body=['配置文件　 /　 导出与导入','开机提醒　 /　 打开应用时联动','本地 APK　 /　 版本和签名核对','本机诊断记录　 /　 手动清除'].map(s=>'<div class="r">'+s+'</div>').join('')
- if(t===3)body='<div class="r"><b>拖动调整投影位置</b><button onclick="tools(3)">恢复推荐位置</button></div><div class="screen" style="background:#13243c;touch-action:none"><div></div></div>'
+ if(t===3)body=`<div class="pair"><div style="width:925px;text-align:center">示例　1024 × 576　　 拖动定位
+ <div id="pad" style="touch-action:none;position:relative;margin:18px auto;width:832px;height:468px;border-radius:15px;overflow:hidden;background:linear-gradient(90deg,#77532b 40%,#142942 40%);color:white;cursor:move">
+ <span style="position:absolute;left:60px;top:210px">车速 / 导航参考区</span><div style="position:absolute;background:#307be0;border:3px solid #8bcaff;border-radius:12px;display:grid;place-items:center">${hudSide?'右后':'左后'}</div></div></div>
+ <div id="keys" style="display:grid;width:444px;grid-template-columns:1fr 1fr;gap:7px 14px"></div></div>`
  demo.innerHTML='<div><button onclick="demo.hidden=true">‹ 返回</button>'+tabs.map((name,j)=>'<button class="'+(j===t?'on':'')+'" onclick="tools('+j+')">'+name+'</button>').join('')+'</div><summary>'+body+'</summary><small>交互演示　 /　 页面调整仅供预览，不影响车辆或已安装的应用。</small>'
  if(t===3){
- const field=demo.querySelector('.screen'),box=field.firstChild
- field.onpointerdown=e=>field.setPointerCapture(e.pointerId)
- field.onpointermove=e=>{if(field.hasPointerCapture(e.pointerId)){
- const r=field.getBoundingClientRect()
- box.style.left=Math.max(0,Math.min(484,640*(e.clientX-r.left)/r.width-78))+'px'
- box.style.top=Math.max(0,Math.min(237,360*(e.clientY-r.top)/r.height-61))+'px'
- }}
+  hudDemo()
+  demo.insertAdjacentHTML('beforeend','<small>琥珀色仅作避让示意，非实测。网页演示未连接车辆，刷新后重置。</small>')
  }
 }
 const media=matchMedia('(prefers-color-scheme: dark)')

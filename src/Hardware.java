@@ -99,6 +99,27 @@ final class Hardware {
     static void setHudEnabled(Context c,boolean on){prefs(c).edit().putBoolean("hud_enabled",on).apply();}
     static boolean hudLeftMirror(Context c){return prefs(c).getBoolean("hud_left_mirror",false);}
     static void setHudLeftMirror(Context c,boolean on){prefs(c).edit().putBoolean("hud_left_mirror",on).apply();}
+    static boolean split(Context c){return prefs(c).getBoolean("hud_split",false);}
+    static boolean mirrorFor(Context c,int side){return side==1&&!split(c)&&hudLeftMirror(c);}
+    static final int[] POSITION={2,3,6};
+    static int[] hudFor(Context c,int side){
+        int[] a=hudBox(c);
+        if(side==1&&split(c))
+            for(int i:POSITION)Policy.setHud(a,i,prefs(c).getInt("hl"+i,a[i]));
+        return a;
+    }
+    static void savePair(Context c,int[] right,int[] left,boolean split){
+        SharedPreferences.Editor e=prefs(c).edit().putBoolean("hud_split",split);
+        for(int i=0;i<right.length;i++)e.putInt("hb"+i,right[i]);
+        for(int i:POSITION)e.putInt("hl"+i,left[i]);
+        e.apply();
+    }
+    static void restoreSplit(Context c,boolean initial){
+        SharedPreferences p=prefs(c);
+        SharedPreferences.Editor e=p.edit().putBoolean("hud_split",!initial&&p.getBoolean("ud_hud_split",false));
+        for(int i:POSITION)e.putInt("hl"+i,initial?Policy.HUD_DEFAULT[i]:p.getInt("ud_hl"+i,Policy.HUD_DEFAULT[i]));
+        e.apply();
+    }
     static boolean fabEnabled(Context c){return prefs(c).getBoolean("fab_enabled",false);}
     static void setFabEnabled(Context c,boolean on){prefs(c).edit().putBoolean("fab_enabled",on).apply();}
     static Policy.Fab fab(Context c){
@@ -202,6 +223,8 @@ final class Hardware {
             .putFloat("ud_cL",b.cropL).putFloat("ud_cT",b.cropT).putFloat("ud_cR",b.cropR).putFloat("ud_cB",b.cropB);
         for(int i=0;i<Policy.DEFAULT.length;i++)e.putInt("ud_d"+i,dash[i]);
         for(int i=0;i<Policy.HUD_DEFAULT.length;i++)e.putInt("ud_hb"+i,hudBox[i]);
+        e.putBoolean("ud_hud_split",split(c));
+        for(int i:POSITION)e.putInt("ud_hl"+i,prefs(c).getInt("hl"+i,hudBox[i]));
         for(int i=0;i<Policy.VIEW_DEFAULT.length;i++){
             e.putInt("ud_cbL"+i,cBL[i]).putInt("ud_cbR"+i,cBR[i]).putInt("ud_coL"+i,cOL[i]).putInt("ud_coR"+i,cOR[i]);
             e.putInt("ud_hbL"+i,hBL[i]).putInt("ud_hbR"+i,hBR[i]).putInt("ud_hoL"+i,hOL[i]).putInt("ud_hoR"+i,hOR[i]);

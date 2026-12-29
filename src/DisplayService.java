@@ -390,8 +390,8 @@ public final class DisplayService extends Service implements Playback.Host {
             FrameLayout hr=new FrameLayout(hp.getContext());hr.setBackgroundColor(Color.TRANSPARENT);
             FrameLayout hb=new FrameLayout(hp.getContext());roundClip(hb);
             hudRoot=hr;hudBox=hb;hudDisplayId=id;
-            boolean mirrorL=Hardware.hudLeftMirror(this)&&side==1;
-            int[] initRect=Policy.hudRect(initW,initH,Hardware.hudBox(this),mirrorL);
+            boolean mirrorL=Hardware.mirrorFor(this,side);
+            int[] initRect=Policy.hudRect(initW,initH,Hardware.hudFor(this,side),mirrorL);
             FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(initRect[2],initRect[3],Gravity.LEFT|Gravity.TOP);
             bp.setMargins(initRect[0],initRect[1],0,0);
             hr.addView(hb,bp);
@@ -446,8 +446,8 @@ public final class DisplayService extends Service implements Playback.Host {
     }
     private void layoutHudBox(int canvasW,int canvasH){
         if(hudBox==null||canvasW<=0||canvasH<=0)return;
-        int[] hb=Hardware.hudBox(this);
-        boolean mirrorL=Hardware.hudLeftMirror(this)&&side==1;
+        int[] hb=Hardware.hudFor(this,side);
+        boolean mirrorL=Hardware.mirrorFor(this,side);
         int[] r=Policy.hudRect(canvasW,canvasH,hb,mirrorL);
         hudCanvasW=canvasW;hudCanvasH=canvasH;hudRect=r;
         FrameLayout.LayoutParams bp=(FrameLayout.LayoutParams)hudBox.getLayoutParams();
@@ -565,7 +565,7 @@ public final class DisplayService extends Service implements Playback.Host {
         if(hudTagR!=null)hudTagR.setVisibility(n==2||n==0?View.VISIBLE:View.GONE);
         if(hudChart!=null){
             hudChart.side=n;
-            int[] hb=Hardware.hudBox(this);
+            int[] hb=Hardware.hudFor(this,side);
             hudChart.setView(new float[]{0f,0f,1f,1f},hudRect!=null?cornerRadius(hudRect[2],hudRect[3]):28,Policy.stripCrop(Hardware.hudEffective(this,n==2),n==2),hb[5]);
         }
         if(resized&&root!=null&&lp!=null){
@@ -617,7 +617,7 @@ public final class DisplayService extends Service implements Playback.Host {
         styleHud();
     }
     private void styleHud(){
-        int[] hb=Hardware.hudBox(this);
+        int[] hb=Hardware.hudFor(this,side);
         int hu=Policy.hudTagHeight(hb[4]);
         int hm=Math.max(4,Math.round(hu*.18f));
         for(TextView t:new TextView[]{hudTagL,hudTagR})if(t!=null){
