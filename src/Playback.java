@@ -147,9 +147,29 @@ final class Playback {
         hudSt=st;hudW=w;hudH=h;
         if(video!=null)video.setHudSurface(st,w,h);
     }
+    private boolean comparing;
+    private final Runnable restoreView=this::endComparison;
+    void compareDefault(){
+        if(closed||video==null)return;
+        comparing=true;
+        main.removeCallbacks(restoreView);
+        configure();
+        main.postDelayed(restoreView,3000);
+    }
+    void endComparison(){
+        if(!comparing)return;
+        comparing=false;main.removeCallbacks(restoreView);
+        if(!closed)configure();
+    }
     void configure(){
         if(video!=null){
             video.configure(profile());
+            if(comparing){
+                int[] base=Policy.VIEW_DEFAULT;
+                video.configureViews(base,base,base,base,Hardware.hudBox(app)[5]);
+                video.setView(host.crop(),host.radius());
+                return;
+            }
             video.configureViews(Hardware.centerEffective(app,false),Hardware.centerEffective(app,true),
                 Hardware.hudEffective(app,false),Hardware.hudEffective(app,true),Hardware.hudBox(app)[5]);
             video.setView(host.crop(),host.radius());

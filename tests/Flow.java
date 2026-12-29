@@ -419,6 +419,10 @@ public class Flow {
         FrameLayout.LayoutParams rlp=(FrameLayout.LayoutParams)ra.rearTag.layout;
         assert clp.gravity==(Gravity.TOP|Gravity.LEFT)&&clp.height>=96&&clp.width==FrameLayout.LayoutParams.WRAP_CONTENT&&ra.closeBtn.minWidth>=260;
         assert rlp.gravity==(Gravity.TOP|Gravity.RIGHT)&&rlp.height>=96&&rlp.width==FrameLayout.LayoutParams.WRAP_CONTENT&&ra.rearTag.minWidth>=400;
+        ra.zoomTag.click.onClick(ra.zoomTag);assert ra.video.zoom==1;
+        ra.ratioTag.click.onClick(ra.ratioTag);assert ra.video.ratio==2;
+        ra.leftTag.click.onClick(ra.leftTag);assert ra.video.focus==1;
+        ra.onBackPressed();assert ra.video.focus==0 && !ra.closing;
         ra.rearTag.click.onClick(ra.rearTag);
         assert ra.video.forceRearTile8&&ra.rearTag.text.contains("8 号");
         ra.rearTag.click.onClick(ra.rearTag);
@@ -433,6 +437,7 @@ public class Flow {
         running.openTesla();redraw();
         RearActivity ra2=RearActivity.active;
         assert running.teslaOpen&&ra2!=null&&ra2.video.teslaMode;
+        assert ra2.zoom==1 && ra2.ratio==2 && ra2.focus==0;
         ra2.onPause();redraw();
         assert RearActivity.active==null&&!ra2.removedTask&&DisplayService.running==running&&!running.teslaOpen&&running.auto&&!running.fabOnly&&Video.current==0&&running.fabRoot.visibility==View.VISIBLE;
         assert android.content.Context.homeStarts==homesBefore+1; // onPause does not hijack other dock app taps
@@ -448,6 +453,15 @@ public class Flow {
         tap("‹");tap("首页");tap("驻车复核");assert running!=null && running.reviewSeconds()==60;
         Handler.advance(59000);assert running!=null;Handler.advance(1600);off();
         pref.edit().remove("checked_build").apply();
+        tap("设置");tap("高级面板");tap("测试画面：关");assert running.extendTest() && !running.extendTest();
+        assert running.remainingTestSeconds()==120 && running.compareDefault();
+        assert java.util.Arrays.equals(Video.lastCenterL,VIEW_DEFAULT);Handler.advance(3200);
+        assert java.util.Arrays.equals(Video.lastCenterL,Hardware.centerEffective(a,false));
+        PowerManager.interactive=false;Handler.advance(600);off();PowerManager.interactive=true;
+        tap("开启打灯联动");tap("全屏后视");assert RearActivity.active!=null;
+        Video.fail=true;Handler.advance(200);off();assert RearActivity.active==null;Video.fail=false;
+        Box snapBox=new Box(1920,1080);snapBox.locked=false;snapBox.place(snapBox.margin+5,snapBox.top+4);snapBox.align();
+        assert snapBox.x==snapBox.margin && snapBox.y==snapBox.top;
         System.out.println("JVM activity / service simulation OK: V10 floating ball, RearActivity 3-cam, HUD Presentation & left-mirror, baseline/offsets and defaults.");
     }
 }

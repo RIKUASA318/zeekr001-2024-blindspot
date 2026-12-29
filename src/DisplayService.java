@@ -146,6 +146,28 @@ public final class DisplayService extends Service implements Playback.Host {
         }
     }
     private long testUntil;
+    private boolean extended;
+    private View axisX,axisY;
+    private View axis(boolean vertical){
+        View line=new View(root.getContext());
+        line.setBackgroundColor(0xcc6ce3c9);line.setVisibility(View.GONE);
+        root.addView(line,new FrameLayout.LayoutParams(vertical?3:-1,vertical?-1:3,Gravity.CENTER));
+        return line;
+    }
+    private void guides(boolean moving){
+        if(axisX==null||axisY==null||box==null)return;
+        axisX.setVisibility(moving&&Math.abs(2*box.x+box.width-box.sw)<=1?View.VISIBLE:View.GONE);
+        axisY.setVisibility(moving&&Math.abs(2*box.y+box.height-box.top-box.limit)<=1?View.VISIBLE:View.GONE);
+    }
+    boolean extendTest(){
+        if(!isTestShowing()||reviewUntil>0||extended||remainingTestSeconds()==0)return false;
+        extended=true;testUntil+=60000;return true;
+    }
+    boolean compareDefault(){
+        if(target!=FLOAT||!isTestShowing()||engine==null||root==null||remainingTestSeconds()<4)return false;
+        engine.compareDefault();
+        return true;
+    }
     long reviewUntil;
     int reviewSeconds(){return (int)Math.max(0,(reviewUntil-SystemClock.elapsedRealtime()+999)/1000);}
     private void startReviewIfNeeded(){
@@ -158,9 +180,19 @@ public final class DisplayService extends Service implements Playback.Host {
         return (int)Math.max(0,(testUntil-SystemClock.elapsedRealtime()+999)/1000);
     }
     private final Runnable monitor=new Runnable(){
+        private long lastCheck=-1;
         public void run(){
             if(ended)return;
             try{
+                long now=SystemClock.elapsedRealtime();
+                if(lastCheck>=0&&now-lastCheck>5000){
+                    emergency(DisplayService.this);return;
+                }
+                lastCheck=now;
+                PowerManager power=getSystemService(PowerManager.class);
+                if(power!=null&&!power.isInteractive()){
+                    emergency(DisplayService.this);return;
+                }
                 if(reviewUntil>0&&reviewSeconds()==0){stop("驻车复核结束");return;}
                 if(isTestShowing()&&remainingTestSeconds()==0){
                     setTestDisplay(false,side);
@@ -210,6 +242,7 @@ public final class DisplayService extends Service implements Playback.Host {
                 bindButton(close,EDGE_T,()->stop("已关闭悬浮窗"));
             }
             corner=chip("↘",Gravity.BOTTOM|Gravity.RIGHT);
+            axisX=axis(true);axisY=axis(false);
             trace.put("window","已请求 addView(2038) · "+box.measure());
             wm.addView(root,lp);
         }else throw new IllegalStateException("未选择输出");
@@ -221,8 +254,9 @@ public final class DisplayService extends Service implements Playback.Host {
     boolean isTestShowing(){return !ended&&!teslaOpen&&(testMode||testOverride);}
     void setTestDisplay(boolean on,int nextSide){
         if(ended)return;
-        if(on&&!isTestShowing())testUntil=SystemClock.elapsedRealtime()+60000;
+        if(on&&!isTestShowing()){extended=false;testUntil=SystemClock.elapsedRealtime()+60000;}
         int s=nextSide==2?2:1;
+        if(engine!=null)engine.endComparison();
         if(teslaOpen)closeTesla(false);
         if(auto){
             testOverride=on;if(root!=null)style();
@@ -519,6 +553,7 @@ public final class DisplayService extends Service implements Playback.Host {
             float ox,oy;boolean dragging;
             public boolean onTouch(View v,MotionEvent e){
                 if(ended||box==null||box.locked)return false;
+                if(e.getActionMasked()!=MotionEvent.ACTION_MOVE)guides(false);
                 if(!auto)until=SystemClock.elapsedRealtime()+15000;
                 int act=e.getActionMasked();
                 if(act==MotionEvent.ACTION_DOWN){
@@ -685,6 +720,7 @@ public final class DisplayService extends Service implements Playback.Host {
         float distance(MotionEvent e){return Math.max(1f,(float)Math.hypot(e.getX(1)-e.getX(0),e.getY(1)-e.getY(0)));}
         public boolean onTouch(View v,MotionEvent e){
             if(ended||box==null||box.locked)return false;
+            if(e.getActionMasked()!=MotionEvent.ACTION_MOVE)guides(false);
             if(!auto)until=SystemClock.elapsedRealtime()+15000;
             switch(e.getActionMasked()){
                 case MotionEvent.ACTION_DOWN:
@@ -721,7 +757,11 @@ public final class DisplayService extends Service implements Playback.Host {
                             case EDGE_T->box.dragTop(snap,Math.round(dy));
                             case EDGE_B->box.dragBottom(snap,Math.round(dy));
                             case CORNER_TL,CORNER_TR,CORNER_BL,CORNER_BR->box.dragCorner(snap,zone,dx,dy);
-                            default->box.place(snap.x+Math.round(dx),snap.y+Math.round(dy));
+                            default->{
+                                box.place(snap.x+Math.round(dx),snap.y+Math.round(dy));
+                                box.align();
+                                guides(true);
+                            }
                         }
                         sync(false);
                     }
@@ -833,6 +873,7 @@ public final class DisplayService extends Service implements Playback.Host {
             if(p!=null){p.setOnDismissListener(null);p.dismiss();}
             else if(wm!=null&&root!=null)wm.removeViewImmediate(root);
         }catch(RuntimeException ignored){}
+        axisX=axisY=null;
         tagL=tagR=lock=corner=close=null;border=null;gestures=null;root=null;lp=null;
     }
     void fail(String code,String msg){

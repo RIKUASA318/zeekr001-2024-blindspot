@@ -204,7 +204,10 @@ public final class Main extends Panel {
                 hit.setFocusable(true);
                 hit.setOnClickListener(v->{selectTestSide(side);redraw();});
             }
-            key(124,565,724,"悬浮窗设置",()->studio(0));
+            key(124,565,350,"悬浮窗设置",()->studio(0));
+            key(494,565,354,"手势指南",()->dialogBuilder().setTitle("驻车调节 · 先解锁悬浮窗")
+                .setMessage("拖动窗口靠近边缘或中心可吸附。拖四边裁剪，拖角或双指缩放。双击切换尺寸，长按恢复自适应。\n\n画面调节中可对比初始视角 3 秒，每次普通测试可续时一次。全屏后视点底部标签放大单侧。")
+                .setPositiveButton("知道了",null).show());
         }else if(section==2){
             block(78,174,816,526,0xff111f33,34,0);
             Display screen=Hardware.findDisplay(this,Hardware.hudDisplay(this));
@@ -226,7 +229,7 @@ public final class Main extends Panel {
             String[] rows={"相机","中控悬浮窗","应用版本"};
             for(int i=0;i<3;i++){
                 label(126,321+105*i,364,80,rows[i],29,ink,true);
-                TextView value=label(550,321+105*i,300,80,"v1.0.0",28,soft,false);
+                TextView value=label(550,321+105*i,300,80,"v1.5.0",28,soft,false);
                 if(i==0)cameraState=value;
                 if(i==1)overlayState=value;
             }
@@ -283,7 +286,7 @@ public final class Main extends Panel {
             secondary=key(995,575,528,"全屏后视",this::openTeslaScreen);
         }else{
             String[] titles={"","环视影像","抬头显示","设备与权限"};
-            String[] hints={"","驻车测试限时 60 秒，切换方向不延长。","蓝框表示设定位置，请避开车速与导航。","车机升级后，请重新检查权限和画面。"};
+            String[] hints={"","驻车测试 60 秒，可在调节页续时一次。","蓝框表示设定位置，请避开车速与导航。","车机升级后，请重新检查权限和画面。"};
             label(998,202,530,77,titles[section],43,ink,true);
             label(998,283,532,48,hints[section],24,soft,false);
             mode=label(998,337,530,54,"",25,soft,true);
@@ -366,7 +369,7 @@ public final class Main extends Panel {
             note="系统已变化，自动启动已关闭。请先在首页驻车复核，再到设备检测记录版本。";
         if(section==0&&!active&&failure.isEmpty()&&
             !changedBuild()&&info.isEmpty())
-            note="1.0.0 候选版   ·   点击车图切换视角，选择区域进入影像页";
+            note="1.5.0 候选版   ·   点击车图切换视角，选择区域进入影像页";
         text(liveNote,note);
     }
 
@@ -441,7 +444,17 @@ public final class Main extends Panel {
         makeHudBar(572,663,988,66);
     }
     private void makeTestBar(int x,int y,int w,int h){
-        int gap=12,w1=300,w2=192,w3=192,w4=w-w1-w2-w3-gap*3;
+        int gap=8,w1=225,w2=118,w3=118,w4=144;
+        button(x+640,y,182,h,"对比初始视角",21,()->{
+            DisplayService f=DisplayService.running;
+            info=f!=null&&f.compareDefault()?"初始视角 · 3 秒后恢复当前参数":"请先开启中控测试，剩余至少 4 秒";
+            Toast.makeText(this,info,Toast.LENGTH_SHORT).show();
+        });
+        button(x+830,y,w-830,h,"续时 60 秒",21,()->{
+            DisplayService f=DisplayService.running;
+            info=f!=null&&f.extendTest()?"已续时 60 秒":"仅普通驻车测试可续时一次";
+            Toast.makeText(this,info,Toast.LENGTH_SHORT).show();
+        });
         testSwitch=button(x,y,w1,h,"",22,this::toggleTestDisplay);
         testLeftBtn=button(x+w1+gap,y,w2,h,"◀ 左后",22,()->selectTestSide(1));
         testRightBtn=button(x+w1+w2+gap*2,y,w3,h,"右后 ▶",22,()->selectTestSide(2));
@@ -664,7 +677,7 @@ public final class Main extends Panel {
             if(f.fabOnly&&!camera){pendingCamera=true;pendingTest=true;askCamera();return;}
             boolean nextOn=!f.isTestShowing();
             f.setTestDisplay(nextOn,testSide);
-            info=nextOn?("已开启盲区测试画面 · "+SIDE[testSide]+"（最多 60 秒）"):
+            info=nextOn?("已开启盲区测试画面 · "+SIDE[testSide]+"（初始 60 秒）"):
                 (DisplayService.running!=null&&!DisplayService.running.fabOnly?"已关闭测试画面，恢复打灯监听":"已关闭盲区测试画面");
             refresh();return;
         }
@@ -680,7 +693,7 @@ public final class Main extends Panel {
                 trace.error("A1","悬浮检查未通过 · "+overlay.report());refresh();return;
             }
             launch(0,true);
-            info="已开启盲区测试画面 · "+SIDE[testSide]+"（最多 60 秒）";
+            info="已开启盲区测试画面 · "+SIDE[testSide]+"（初始 60 秒）";
         }else if(target==DASH){
             pick(true,true);
         }
@@ -1132,7 +1145,7 @@ public final class Main extends Panel {
         lines(304,y,1260,62,value,23,fg,2);
     }
     private void makeReport(){
-        title(NAME[target]+"诊断","24款001补盲   /   v1.0.0   ·   "+Trace.now());
+        title(NAME[target]+"诊断","24款001补盲   /   v1.5.0   ·   "+Trace.now());
         label(620,29,454,64,"已定格   ·   请驻车拍下整屏",27,SEA,true);
         button(1094,23,286,74,"详细记录",26,this::moreReport);
         tone(button(1396,23,198,74,"返回",27,this::back),2);

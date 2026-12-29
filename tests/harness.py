@@ -30,6 +30,7 @@ stub("android.os.Handler",'''public Handler(Looper l){} public boolean post(Runn
     SystemClock.time=stop;
   }''')
 stub("android.os.Process","public static int myUid(){return 10307;}")
+stub("android.os.PowerManager","public static boolean interactive=true;public boolean isInteractive(){return interactive;}")
 stub("android.os.Build",'public static String FINGERPRINT="test",MODEL="JVM unit"; public static class VERSION{public static int SDK_INT=32;public static String RELEASE="12";}')
 stub("android.os.Bundle",'''public int getInt(String k,int d){return d;} public boolean getBoolean(String k){return false;}
   public boolean getBoolean(String k,boolean d){return d;} public void putBoolean(String k,boolean v){}public void putInt(String k,int v){}''')
@@ -277,6 +278,7 @@ stub(app+"Video",'''public static boolean fail,lastTesla;public static int curre
  public Video(android.content.Context c,Object service,int side,int[] profile,java.util.function.Consumer<String> error){super(c);current++;lastSide=side;}
  public void stop(){current--;}public void configure(int[] p){}
  public void setTeslaMode(boolean on){teslaMode=on;lastTesla=on;}
+ public int ratio,focus,zoom;public void rearZoom(int n){zoom=n;}public void layoutRear(int r,int f){ratio=r;focus=f;}
  public boolean toggleRearChannel(){forceRearTile8=!forceRearTile8;return forceRearTile8;}
  public void configureViews(int[] cL,int[] cR,int[] hL,int[] hR,int fit){lastCenterL=cL.clone();lastCenterR=cR.clone();lastHudL=hL.clone();lastHudR=hR.clone();lastFit=fit;}
  public void setView(float[] c,int r){crop=c.clone();radius=r;}public void setHudSurface(android.graphics.SurfaceTexture st,int w,int h){}public boolean ready(){return !fail;}public void setSide(int s){lastSide=s;}

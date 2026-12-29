@@ -60,7 +60,7 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
             if (fish == 0) {
                 float cameraAspect = frameSize.x / max(1., frameSize.y);
                 vec2 fitCrop = vec2(min(1., panelAspect / cameraAspect), min(1., cameraAspect / panelAspect));
-                uv = .5 + .5 * point * fitCrop;
+                uv = .5 + .5 * point * fitCrop * framing.z;
             } else {
                 vec3 a = cos(angles), b = sin(angles);
                 float span = abs(a.x*b.y*b.z + b.x*a.z) + abs(a.x*b.y*a.z - b.x*b.z) / panelAspect;
@@ -140,7 +140,15 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
 
     void setSide(int value) { side = value; schedule(); }
     void setTeslaMode(boolean on) { teslaMode = on; schedule(); }
-    boolean toggleRearChannel() { forceRearTile8 = !forceRearTile8; schedule(); return forceRearTile8; }
+    private volatile float rearScale=1f;
+    void rearZoom(int level){rearScale=100f/(100+10*Policy.clamp(level,0,2));schedule();}
+    private volatile int rearPercent=60,focusSide;
+    void layoutRear(int ratio,int focus){
+        rearPercent=Policy.rearRatio(ratio);
+        focusSide=Policy.clamp(focus,0,2);
+        schedule();
+    }
+    boolean toggleRearChannel() { forceRearTile8 = !forceRearTile8; rearTag=""; schedule(); return forceRearTile8; }
     void configure(int[] value) { profile = value.clone(); schedule(); }
     void configureViews(int[] cL, int[] cR, int[] hL, int[] hR, int fitMode) {
         int n = Policy.VIEW_DEFAULT.length;
@@ -162,7 +170,7 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
     private void schedule() {
         Handler hdl = gl;
         if (hdl == null || stopped.get() || !scheduled.compareAndSet(false, true)) return;
-        long delay = 33 - (SystemClock.elapsedRealtime() - lastDraw);
+        long delay = first==0 ? 0 : 33 - (SystemClock.elapsedRealtime() - lastDraw);
         hdl.postDelayed(submit, Math.min(33, Math.max(0, delay)));
     }
 
@@ -458,7 +466,8 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
         GLES20.glUniform1i(uniform("fillMap"), 0);
 
         int gap = Math.max(8, vh / 130);
-        int botH = Math.max(4, Math.round((vh - gap) * .40f));
+        int focus=focusSide;
+        int botH = Math.max(4, Math.round((vh - gap) * (100-rearPercent)/100f));
         int topH = Math.max(4, vh - botH - gap);
         int halfW = Math.max(4, (vw - gap) / 2);
 
@@ -477,6 +486,7 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
             GLES20.glUniformMatrix4fv(uniform("textureTransform"), 1, false, rearMatrix, 0);
             GLES20.glUniform2f(uniform("frameSize"), rSize.getWidth(), rSize.getHeight());
             GLES20.glUniform1i(uniform("fish"), 0);
+            GLES20.glUniform3f(uniform("framing"), 0f, 0f, rearScale);
             GLES20.glUniform1i(uniform("tile"), -1);
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
             GLES20.glUniform1f(uniform("mirror"), 1f);
@@ -489,7 +499,7 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
             GLES20.glUniform1i(uniform("tile"), 1);
             GLES20.glUniform3f(uniform("angles"), 0f, rad(-12f), 0f);
             GLES20.glUniform1f(uniform("aperture"), (float) Math.tan(Math.toRadians(58f)));
-            GLES20.glUniform3f(uniform("framing"), 0f, -0.06f, 100f / 115f);
+            GLES20.glUniform3f(uniform("framing"), 0f, -0.06f, 100f * rearScale / 115f);
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
         }
 
@@ -498,6 +508,11 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
         GLES20.glUniformMatrix4fv(uniform("textureTransform"), 1, false, matrix, 0);
         GLES20.glUniform2f(uniform("frameSize"), size.getWidth(), size.getHeight() / 4f);
         GLES20.glUniform1i(uniform("fish"), 1);
+        if(focus!=0){
+            drawView(focus-1,0,0,vw,botH,vw/(float)botH,0f,0f,1f,1f,focus==1?centerCfgL:centerCfgR);
+            GLES20.glDisableVertexAttribArray(point);
+            return;
+        }
         drawView(0, 0, 0, halfW, botH, halfW / (float) botH, 0f, 0f, 1f, 1f, centerCfgL);
         int rightW = vw - halfW - gap;
         drawView(1, halfW + gap, 0, rightW, botH, rightW / (float) botH, 0f, 0f, 1f, 1f, centerCfgR);

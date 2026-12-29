@@ -117,7 +117,7 @@ public final class Studio extends Panel {
             Box box=Hardware.box(this);box.reset();box.locked=true;Hardware.save(this,box);
             note="已恢复窗口推荐值";redraw();
         });
-        if(note.isEmpty())note="极简模式隐藏边框。开启独立位置后，在高级面板解锁，分别拖动左右测试窗再固定。双闪或信号丢失时始终收起。";
+        if(note.isEmpty())note="极简模式隐藏边框。开启独立位置后，在高级面板解锁，分别拖动左右测试窗再固定。普通联动时双闪或灯态丢失会收起，手动测试除外。";
     }
     private final Runnable poll=new Runnable(){
         public void run(){
@@ -172,7 +172,7 @@ public final class Studio extends Panel {
             "。预设为 8295 / OS 7.2.5，环视 #8，后视 #3。能枚举摄像头不代表能取流。仅自动联动尝试读取挡位。";
     }
     void files(){
-        label(110,184,900,70,"本地配置   /   001补盲  1.0.0 候选版",32,WHITE,true);
+        label(110,184,900,70,"本地配置   /   001补盲  1.5.0 候选版",32,WHITE,true);
         if(ConfigStore.available(prefs))button(1020,180,479,80,"恢复导入前配置",25,()->{
             if(!idle())return;
             dialogBuilder().setTitle("恢复上次导入前的配置？")

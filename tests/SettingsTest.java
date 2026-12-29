@@ -11,7 +11,7 @@ public class SettingsTest{
         m.put("checked_build","private");m.put("boot_hint",true);
         SettingsFile.write(m,data);m.remove("checked_build");m.remove("boot_hint");
         assert SettingsFile.read(new ByteArrayInputStream(data.toByteArray())).equals(m);
-        for(String bad:new String[]{"","hl6=151","hb5=4","cL=0.9\ncR=0.6","size=NaN","lock=anything","delay=-1","theme_mode=9","boot_hint=true","x=1.7","x="+"9".repeat(33000)}){
+        for(String bad:new String[]{"","rear_ratio=3","hl6=151","hb5=4","cL=0.9\ncR=0.6","size=NaN","lock=anything","delay=-1","theme_mode=9","boot_hint=true","x=1.7","x="+"9".repeat(33000)}){
             try{SettingsFile.read(new ByteArrayInputStream(("format=001-display-1\n"+bad).getBytes()));throw new AssertionError();}
             catch(IOException expected){}
         }

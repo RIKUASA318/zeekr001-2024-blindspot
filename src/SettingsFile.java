@@ -5,7 +5,7 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 final class SettingsFile {
     static int type(String k){
-        if(k.matches("style|delay|curve|edge|opacity|theme_mode|tier|hl[236]|hb[0-6]|[ch][bo][LR]([0-9]|10)|d[0-8]"))return 1;
+        if(k.matches("rear_zoom|rear_ratio|style|delay|curve|edge|opacity|theme_mode|tier|hl[236]|hb[0-6]|[ch][bo][LR]([0-9]|10)|d[0-8]"))return 1;
         if(k.matches("split_pos|adaptive|lock|hud_split|hud_left_mirror|view_split|base_ready"))return 2;
         if(k.matches("size|hsize|x|y|tileAspect|c[LRBT]|left[12]|top[12]"))return 3;
         return 0;
@@ -38,7 +38,7 @@ final class SettingsFile {
                         if(v<Policy.HUD_MIN[index]||v>Policy.HUD_MAX[index])throw new IOException();
                     }
                     if(v < -10000||v>10000)throw new IOException();
-                    if(k.matches("style|curve|theme_mode|tier")&&(v<0||v>2))throw new IOException();
+                    if(k.matches("rear_zoom|rear_ratio|style|curve|theme_mode|tier")&&(v<0||v>2))throw new IOException();
                     if(k.matches("delay|edge|opacity")&&(v<0||v>3))throw new IOException();
                     values.put(k,v);break;
                 case 2:

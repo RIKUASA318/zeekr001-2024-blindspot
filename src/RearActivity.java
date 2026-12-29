@@ -16,14 +16,32 @@ public final class RearActivity extends Activity {
     final Handler ui=new Handler(Looper.getMainLooper());
     FrameLayout root,stage;
     Video video;
-    TextView closeBtn,rearTag,leftTag,rightTag;
+    TextView closeBtn,rearTag,leftTag,rightTag,ratioTag,zoomTag;
+    int ratio,focus,zoom;
+    private void applyLayout(){
+        if(video==null)return;
+        video.layoutRear(ratio,focus);
+        video.rearZoom(zoom);
+        zoomTag.setText("后视 "+(100+10*zoom)+"%");
+        ratioTag.setText("后视 "+rearRatio(ratio)+"% · 比例");
+        leftTag.setText(focus==1?"恢复双侧":"◀ 左后放大");
+        rightTag.setText(focus==2?"恢复双侧":"右后放大 ▶");
+        leftTag.setVisibility(focus==2?View.GONE:View.VISIBLE);
+        rightTag.setVisibility(focus==1?View.GONE:View.VISIBLE);
+    }
+    private void abort(String reason){
+        if(closing)return;
+        Toast.makeText(this,reason,Toast.LENGTH_SHORT).show();
+        DisplayService.emergency(this);
+        if(!closing)exit(false);
+    }
     int stageW,stageH;
     int[] stageInsets={0,0,0,0};
     boolean closing;
     final Runnable watch=new Runnable(){public void run(){
         if(closing||video==null)return;
         String error=video.error(android.os.SystemClock.elapsedRealtime());
-        if(!error.isEmpty()){Toast.makeText(RearActivity.this,error,Toast.LENGTH_SHORT).show();exit(false);return;}
+        if(!error.isEmpty()){abort(error);return;}
         ui.postDelayed(this,100);
     }};
 
@@ -47,7 +65,7 @@ public final class RearActivity extends Activity {
             CameraManager cm=getSystemService(CameraManager.class);
             if(cm==null)throw new IllegalStateException("CameraManager 不可用");
             video=new Video(this,cm,0,new int[]{0,0,0,0,Hardware.zoom(this),-15,-20,15,-20},reason->ui.post(()->{
-                if(!closing)Toast.makeText(RearActivity.this,reason,Toast.LENGTH_SHORT).show();
+                abort(reason);
             }));
             video.setTeslaMode(true);
             video.configureViews(Hardware.centerEffective(this,false),Hardware.centerEffective(this,true),
@@ -56,8 +74,7 @@ public final class RearActivity extends Activity {
             stage.addView(video,0,new FrameLayout.LayoutParams(-1,-1));
             ui.postDelayed(watch,100);
         }catch(RuntimeException|LinkageError ex){
-            Toast.makeText(this,"后视启动失败 · "+Hardware.explain(ex),Toast.LENGTH_SHORT).show();
-            exit(false);return;
+            abort("后视启动失败 · "+Hardware.explain(ex));return;
         }
 
         closeBtn=makePill("✕   关闭",Gravity.TOP|Gravity.LEFT,0xffff958a,0xf2a6262c);
@@ -66,12 +83,29 @@ public final class RearActivity extends Activity {
         rearTag.setOnClickListener(v->{
             if(video!=null){
                 boolean use8=video.toggleRearChannel();
-                rearTag.setText(use8?"后视全景 · 8 号 · 切换":"流媒体后视 · 3 号 · 切换");
+                rearTag.setText(use8?"后视全景 · 8 号 · 切换":"请求 3 号 · 等待画面");
             }
         });
         leftTag=makePill("◀ "+SIDE[1],Gravity.BOTTOM|Gravity.LEFT,0xcc4ade80,0xd9121a23);
         rightTag=makePill(SIDE[2]+" ▶",Gravity.BOTTOM|Gravity.RIGHT,0xcc4ade80,0xd9121a23);
 
+        zoom=clamp(Hardware.prefs(this).getInt("rear_zoom",0),0,2);
+        zoomTag=makePill("",Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL,0xff6ce3c9,0xe6142330);
+        zoomTag.setOnClickListener(v->{
+            zoom=(zoom+1)%3;
+            Hardware.prefs(this).edit().putInt("rear_zoom",zoom).apply();
+            applyLayout();
+        });
+        ratio=clamp(Hardware.prefs(this).getInt("rear_ratio",1),0,2);
+        ratioTag=makePill("",Gravity.TOP|Gravity.CENTER_HORIZONTAL,0xff6ce3c9,0xe6142330);
+        ratioTag.setOnClickListener(v->{
+            ratio=(ratio+1)%3;
+            Hardware.prefs(this).edit().putInt("rear_ratio",ratio).apply();
+            applyLayout();
+        });
+        leftTag.setOnClickListener(v->{focus=focus==1?0:1;applyLayout();});
+        rightTag.setOnClickListener(v->{focus=focus==2?0:2;applyLayout();});
+        applyLayout();
         root.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
             int w=r-l,h=b-t;
             if(!closing&&w>0&&h>0&&(w!=or-ol||h!=ob-ot))root.post(()->layoutStage(w,h));
@@ -91,6 +125,14 @@ public final class RearActivity extends Activity {
         int btnH=clamp(Math.round(stageH*.105f),96,132);
         int tagH=clamp(Math.round(stageH*.075f),68,96);
         int edgeM=clamp(Math.round(stageH*.025f),22,36);
+        int ratioH=Math.min(tagH,Math.max(44,stageW/21));
+        sizePill(ratioTag,ratioH,ratioH*3,edgeM,0xff6ce3c9,0xe6142330);
+        sizePill(zoomTag,ratioH,ratioH*3,edgeM,0xff6ce3c9,0xe6142330);
+        zoomTag.setVisibility(stageW<10*tagH?View.GONE:View.VISIBLE);
+        if(stageW<btnH*13){
+            FrameLayout.LayoutParams rp=(FrameLayout.LayoutParams)ratioTag.getLayoutParams();
+            rp.setMargins(0,btnH+edgeM+8,0,0);ratioTag.setLayoutParams(rp);
+        }
         sizePill(closeBtn,btnH,Math.round(btnH*2.85f),edgeM,0xffff958a,0xf2a6262c);
         sizePill(rearTag,btnH,Math.round(btnH*4.25f),edgeM,0xcc6ce3c9,0xe6142330);
         sizePill(leftTag,tagH,Math.round(tagH*2.8f),edgeM,0xcc4ade80,0xd9121a23);
@@ -140,8 +182,13 @@ public final class RearActivity extends Activity {
         overridePendingTransition(0,0);
     }
 
-    @Override public void onBackPressed(){exit(true);}
-    @Override protected void onPause(){super.onPause();if(!closing)exit(false);}
+    @Override public void onBackPressed(){if(focus!=0){focus=0;applyLayout();}else exit(true);}
+    @Override protected void onPause(){
+        super.onPause();
+        PowerManager power=getSystemService(PowerManager.class);
+        if(!closing&&power!=null&&!power.isInteractive())DisplayService.emergency(this);
+        if(!closing)exit(false);
+    }
     @Override protected void onDestroy(){
         if(video!=null){video.stop();video=null;}
         if(active==this)active=null;

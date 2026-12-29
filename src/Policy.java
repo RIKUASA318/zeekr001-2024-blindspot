@@ -2,6 +2,13 @@ package com.zeekrview.parked;
 
 /** A launch has exactly one immutable destination. Permission errors never select another. */
 final class Policy {
+    static int rearRatio(int index){return 50+10*clamp(index,0,2);}
+    static int snapAxis(int value,int min,int max,int distance){
+        int mid=min+(max-min)/2;
+        if(value-min<=distance)return min;
+        if(max-value<=distance)return max;
+        return Math.abs(value-mid)<=distance?mid:value;
+    }
     static final int FLOAT=0, DASH=1, PREVIEW=2;
     static final String[] NAME={"中控悬浮","仪表显示","中控预览"};
     static final String[] SHORT={"悬浮","仪表","预览"};
@@ -240,6 +247,10 @@ final class Policy {
             float a=curAspect();
             width=clamp(w,propLow(),propHigh());
             height=clamp(Math.round(width/a),minH,maxH);
+        }
+        void align(){
+            int d=clamp(Math.min(sw,sh)/55,8,32);
+            place(snapAxis(x,margin,sw-width-margin,d),snapAxis(y,top,limit-height,d));
         }
         void place(int left,int up){
             if(locked)return;
