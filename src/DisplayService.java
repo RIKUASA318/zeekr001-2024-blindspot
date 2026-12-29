@@ -249,6 +249,8 @@ public final class DisplayService extends Service implements Playback.Host {
         tagL=chip("◀ "+SIDE[1],Gravity.TOP|Gravity.LEFT);tagL.setTypeface(Typeface.DEFAULT_BOLD);
         tagR=chip(SIDE[2]+" ▶",Gravity.TOP|Gravity.RIGHT);tagR.setTypeface(Typeface.DEFAULT_BOLD);
         if(Hardware.hudEnabled(this))openHud();
+        if(Hardware.prefs(this).getBoolean("fade",false))
+            for(TextView t:new TextView[]{lock,corner,close})if(t!=null){t.setAlpha(.65f);t.animate().alpha(1f).setDuration(120).start();}
         labelSide(side);return root;
     }
     boolean isTestShowing(){return !ended&&!teslaOpen&&(testMode||testOverride);}
@@ -441,6 +443,9 @@ public final class DisplayService extends Service implements Playback.Host {
         try{
             Display d=Hardware.findDisplay(this,id);
             if(d==null){trace.put("hud","HUD #"+id+" 离线或不可用");return;}
+            if(Hardware.matches(d)||!Hardware.detail(d).equals(Hardware.prefs(this).getString("hud_target",""))){
+                Hardware.setHudEnabled(this,false);trace.put("hud","副屏信息已变化，请重新确认");return;
+            }
             Presentation hp=new Presentation(this,d);
             Window hw=hp.getWindow();
             if(hw!=null){
@@ -669,7 +674,8 @@ public final class DisplayService extends Service implements Playback.Host {
         int tint=testing?0xffffae54:0xff71cbff;
         for(TextView t:new TextView[]{tagL,tagR,hudTagL,hudTagR})if(t!=null){
             boolean left=t==tagL||t==hudTagL;
-            t.setText(testing?(left?"测试左":"测试右"):(left?"◀ 左后":"右后 ▶"));
+            boolean mini=Preferences.value(this,"style",2)==1&&(t==tagL||t==tagR);
+            t.setText(mini&&!testing?(left?"◀":"▶"):testing?(left?"测试左":"测试右"):(left?"◀ 左后":"右后 ▶"));
             t.setTextColor(testing?tint:Color.WHITE);
         }
         int m=Math.max(unit/6,r/3);
@@ -688,6 +694,11 @@ public final class DisplayService extends Service implements Playback.Host {
     }
     private void styleHud(){
         int[] hb=Hardware.hudFor(this,side);
+        boolean test=isTestShowing();
+        boolean plain=!test&&Hardware.prefs(this).getBoolean("hud_plain",false);
+        if(hudBox!=null)hudBox.setAlpha(!test&&Panel.night(this)&&Hardware.prefs(this).getBoolean("hud_dim",false)?.72f:1f);
+        if(hudTagL!=null)hudTagL.setVisibility(!plain&&side!=2?View.VISIBLE:View.GONE);
+        if(hudTagR!=null)hudTagR.setVisibility(!plain&&side!=1?View.VISIBLE:View.GONE);
         int hu=Policy.hudTagHeight(hb[4]);
         int hm=Math.max(4,Math.round(hu*.18f));
         for(TextView t:new TextView[]{hudTagL,hudTagR})if(t!=null){

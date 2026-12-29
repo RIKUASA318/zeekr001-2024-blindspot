@@ -90,17 +90,27 @@ public final class Main extends Panel {
     }
     boolean changedBuild(){return Hardware.needsReview(this);}
     @Override protected void onResume(){
-        super.onResume();live=true;reload();resumeCamera();
+        super.onResume();live=true;reload();
         if(firstResume){
+            if(!store.getBoolean("intro_v2",false)){
+                dialogBuilder().setTitle("001补盲 2.0 · 驻车使用")
+                    .setMessage("① 设置中授权相机、悬浮窗，打开设备检测。\n② P 挡下测试左右画面。挡位不可用将暂停显示。\n③ HUD 默认关闭，确认副屏和避让区后再开启。\n④ 使用原厂环视前紧急停止。\n\n新增显示方案、离线报告和挡位保护。")
+                    .setPositiveButton("知道了",(d,i)->store.edit().putBoolean("intro_v2",true).apply()).show();
+            }
             firstResume=false;
-            if(DisplayService.recover(this))info="上次运行未正常结束，自动启动已关闭。请驻车检查。";
-            if(changedBuild())store.edit().putBoolean("launch_link",false).apply();
-            if(store.getBoolean("launch_link",false)&&target==FLOAT&&camera&&overlay.allowed
+            if(DisplayService.recover(this)){
+                pendingCamera=pendingTest=pendingTesla=false;
+                section=3;advanced=false;tab=HOME;Hardware.setHudEnabled(this,false);
+                info="异常恢复 · 自动启动及 HUD 已关闭，请重新检查权限";
+            }
+            if(changedBuild())store.edit().putBoolean("launch_link",false).putBoolean("hud_enabled",false).apply();
+            if(store.getBoolean("intro_v2",false)&&store.getBoolean("launch_link",false)&&target==FLOAT&&camera&&overlay.allowed
                     &&DisplayService.running==null&&!waiting()&&!pendingCamera
                     &&Build.FINGERPRINT.equals(store.getString("checked_build",""))){
                 ui.post(()->{if(live&&!busy()&&DisplayService.running==null&&store.getBoolean("launch_link",false)&&!changedBuild())toggle();});
             }
         }
+        resumeCamera();
         if((tab==REPORT||!advanced)&&scale>0)redraw();
         ui.removeCallbacks(loop);ui.post(loop);
     }
@@ -172,17 +182,23 @@ public final class Main extends Panel {
         paint(b,false);
         return b;
     }
+    private long demoUntil;
+    private TextView flashL,flashR;
     boolean alternate;
     private int previewSide=1;
+    private int nightColor(){return ink==WHITE?0xffffbe69:0xff974500;}
     private void illustration(){
         cameraState=overlayState=null;
         if(section==0){
+            block(158,499,676,23,ink==WHITE?0x33000000:0x11516781,12,0);
             ImageView car=new ImageView(this);
             car.setImageResource(getResources().getIdentifier(alternate?"front":"car","drawable",getPackageName()));
             place(car,42,134,890,466);
             car.setContentDescription("切换车辆视角");
             car.setFocusable(true);
             car.setOnClickListener(v->{alternate=!alternate;redraw();});
+            flashL=label(135,519,240,66,"◀  左转",28,nightColor(),true);
+            flashR=label(615,519,240,66,"右转  ▶",28,nightColor(),true);
             block(457,629,alternate?12:36,12,alternate?soft:accent,6,0);
             block(alternate?481:505,629,alternate?36:12,12,alternate?accent:soft,6,0);
             for(int i=1;i<=2;i++){
@@ -229,7 +245,7 @@ public final class Main extends Panel {
             String[] rows={"相机","中控悬浮窗","应用版本"};
             for(int i=0;i<3;i++){
                 label(126,321+105*i,364,80,rows[i],29,ink,true);
-                TextView value=label(550,321+105*i,300,80,"v1.5.0",28,soft,false);
+                TextView value=label(550,321+105*i,300,80,"v2.0.0",28,soft,false);
                 if(i==0)cameraState=value;
                 if(i==1)overlayState=value;
             }
@@ -271,6 +287,14 @@ public final class Main extends Panel {
                 paint(key(954+i*207,40,196,names[i],()->setThemeMode(choice)),theme==i);
             }
         }else{
+            if(section==0){
+                key(338,40,236,"方案与安全",()->studio(4));
+                key(598,40,224,"转向演示",()->{
+                    if(busy()){info="请先停止显示，再演示转向";return;}
+                    demoUntil=SystemClock.elapsedRealtime()+4800;
+                    refresh();
+                });
+            }
             TextView emergency=key(78,40,234,"紧急停止",this::emergency);
             emergency.setTextColor(night?RED:0xffac2436);
             TextView themeButton=key(1252,40,312,"◐  "+names[theme]+(theme==0?(night?" · 夜":" · 日"):""),()->setThemeMode((theme+1)%3));
@@ -334,15 +358,23 @@ public final class Main extends Panel {
                     (p.hasImage()?"实时画面 · "+SIDE[p.side]:p.signal()):p!=null?"驻车试显":
                     !trace.get("failure").isEmpty()?"异常 · 查看诊断":!camera||target==FLOAT&&!overlay.allowed?"待授权 · 请检查设置":"待机";
                 if(p!=null&&p.auto&&p.lamp!=null){
-                    if(p.lamp.reversing)detail=p.lamp.gearState;
+                    if(!p.lamp.safe(false))detail=p.lamp.status();
                     else if(!test&&!p.hasImage())detail="监听中 · "+detail;
                 }
         }
         if(svc!=null&&svc.engine!=null&&svc.engine.lamp!=null&&svc.engine.lamp.reversing&&section<2)
-            detail=svc.engine.lamp.gearState;
+            detail=svc.engine.lamp.status();
         if(test&&section<2)detail+=" · "+svc.remainingTestSeconds()+" 秒";
         if(svc!=null&&svc.reviewUntil>0&&section==0)detail="复核 "+svc.reviewSeconds()+" 秒 · "+detail;
         if(section==0){
+            int activeSide=svc!=null&&svc.engine!=null&&svc.engine.auto&&!test&&svc.engine.lamp!=null&&svc.engine.lamp.safe(false)
+                ?svc.engine.lamp.logic.decision(SystemClock.elapsedRealtime()):0;
+            if(active)demoUntil=0;
+            long remaining=demoUntil-SystemClock.elapsedRealtime();
+            if(remaining>0){activeSide=remaining>2400?1:2;detail="转向演示 · "+SIDE[activeSide];}
+            boolean blink=(SystemClock.elapsedRealtime()/400)%2==0;
+            flashL.setVisibility(activeSide==1&&blink?View.VISIBLE:View.INVISIBLE);
+            flashR.setVisibility(activeSide==2&&blink?View.VISIBLE:View.INVISIBLE);
             boolean warning=!active&&(!camera||target==FLOAT&&!overlay.allowed||!trace.get("failure").isEmpty());
             mode.setTextColor(warning||test?(ink==WHITE?0xffffbd77:0xff995000):active?(ink==WHITE?SEA:0xff006556):soft);
             detail="●  "+detail;
@@ -364,12 +396,13 @@ public final class Main extends Panel {
         String note=!failure.isEmpty()&&!active?failure:!info.isEmpty()?info:
             (camera?"相机已授权":"相机待授权")+"     /     "+(overlay.allowed?"悬浮窗已授权":"悬浮窗待授权");
         if(svc!=null&&svc.engine!=null&&svc.engine.lamp!=null)
-            note=svc.engine.lamp.gearState+"   /   "+note;
+            note=svc.engine.lamp.status()+"   /   "+note;
         if(!active&&changedBuild())
             note="系统已变化，自动启动已关闭。请先在首页驻车复核，再到设备检测记录版本。";
         if(section==0&&!active&&failure.isEmpty()&&
             !changedBuild()&&info.isEmpty())
-            note="1.5.0 候选版   ·   点击车图切换视角，选择区域进入影像页";
+            note="驻车测试   ·   点击车图切换视角";
+        if(svc!=null&&svc.engine!=null&&svc.engine.repeated())note="画面采样持续重复，可能是静止场景。请核对实时性，异常时紧急停止。";
         text(liveNote,note);
     }
 
@@ -700,6 +733,7 @@ public final class Main extends Panel {
         refresh();
     }
     private void toggleHud(){
+        if(changedBuild()){info="系统变化，先在设备检测复核，再选择投影屏幕";studio(1);return;}
         if(Hardware.hudEnabled(this)){
             Hardware.setHudEnabled(this,false);
             info="HUD 投屏已关闭";
@@ -708,7 +742,7 @@ public final class Main extends Panel {
         }
         int id=Hardware.hudDisplay(this);
         Display d=Hardware.findDisplay(this,id);
-        if(id>0&&d!=null){
+        if(id>0&&d!=null&&!Hardware.matches(d)){
             Hardware.setHudEnabled(this,true);
             info="HUD 右侧投屏已开启 · 屏 #"+id+" · "+Hardware.hudBoxInfo(this,d);
             DisplayService f=DisplayService.running;if(f!=null)f.refreshHud();
@@ -779,8 +813,10 @@ public final class Main extends Panel {
             }
             dialogBuilder().setTitle("选择 HUD 副屏（点「HUD 调节」可独立微调宽/高/标签/鱼眼/裁切）").setItems(entries,(dlg,idx)->{
                 Display d=list.get(idx);
+                if(Hardware.matches(d)){info="不可将仪表设为 HUD";refresh();return;}
+                boolean keepOn=Hardware.hudEnabled(this);
                 Hardware.setHudDisplay(this,d.getDisplayId());
-                if(enableAfter)Hardware.setHudEnabled(this,true);
+                if(enableAfter||keepOn)Hardware.setHudEnabled(this,true);
                 info="HUD 目标 "+Hardware.detail(d)+" · "+Hardware.hudBoxInfo(this,d);
                 DisplayService f=DisplayService.running;if(f!=null)f.refreshHud();
                 refresh();
@@ -1145,7 +1181,7 @@ public final class Main extends Panel {
         lines(304,y,1260,62,value,23,fg,2);
     }
     private void makeReport(){
-        title(NAME[target]+"诊断","24款001补盲   /   v1.5.0   ·   "+Trace.now());
+        title(NAME[target]+"诊断","24款001补盲   /   v2.0.0   ·   "+Trace.now());
         label(620,29,454,64,"已定格   ·   请驻车拍下整屏",27,SEA,true);
         button(1094,23,286,74,"详细记录",26,this::moreReport);
         tone(button(1396,23,198,74,"返回",27,this::back),2);

@@ -97,7 +97,7 @@ public class Flow {
         assert a.target==FLOAT;
         Policy.Box defBox=Hardware.box(a);
         assert defBox.width==681&&defBox.height==619&&defBox.x==152&&defBox.y==340&&defBox.locked&&defBox.adaptive;
-        assert Hardware.hudEnabled(a)&&Hardware.hudDisplay(a)==2;
+        assert !Hardware.hudEnabled(a)&&Hardware.hudDisplay(a)==2;
         assert java.util.Arrays.equals(Hardware.hudBox(a),HUD_DEFAULT);
         assert !Hardware.baselineReady(a)&&!Hardware.splitMode(a);
         assert java.util.Arrays.equals(Hardware.centerEffective(a,false),BASE_VIEW_DEFAULT);
@@ -124,7 +124,7 @@ public class Flow {
         DisplayManager.center=false;
         tap("测试画面：关");issue("F-W1");off();assert WindowManager.calls==0;
         DisplayManager.center=true;WindowManager.reject=true;
-        tap("HUD 投屏：开");assert !Hardware.hudEnabled(a);
+        assert !Hardware.hudEnabled(a);
         int pc=Presentation.calls,dc=DisplayManager.reads;
         tap("测试画面：关");issue("F-W2");off();assert Presentation.calls==pc&&DisplayManager.reads==dc;
         WindowManager.reject=false;tap("测试画面：关");assert WindowManager.overlay==1&&Video.current==1;
@@ -462,6 +462,15 @@ public class Flow {
         Video.fail=true;Handler.advance(200);off();assert RearActivity.active==null;Video.fail=false;
         Box snapBox=new Box(1920,1080);snapBox.locked=false;snapBox.place(snapBox.margin+5,snapBox.top+4);snapBox.align();
         assert snapBox.x==snapBox.margin && snapBox.y==snapBox.top;
+        Car.gear=-1;tap("开启打灯联动");light(1,1000);quiet();a.emergency();
+        Car.gear=2;tap("测试画面：关");Handler.advance(2400);off();
+        Car.gear=4;tap("测试画面：关");assert Video.current==1;Car.gear=2;Handler.advance(300);off();
+        Car.gear=4;tap("全屏后视");assert RearActivity.active!=null;Car.gear=2;Handler.advance(300);off();assert RearActivity.active==null;Car.gear=4;
+        Car.gear=4;Lamp gate=new Lamp(a,true);assert gate.safe(true);gate.close();assert !gate.safe(false);
+        Car.gear=0;gate=new Lamp(a,true);assert !gate.safe(false);gate.close();
+        Car.gear=8;gate=new Lamp(a,true);assert gate.safe(false) && !gate.safe(true);gate.close();Car.gear=4;
+        Hardware.setHudEnabled(a,true);assert Hardware.hudEnabled(a);
+        Build.FINGERPRINT="ota";assert !Hardware.hudEnabled(a);Build.FINGERPRINT="test";
         System.out.println("JVM activity / service simulation OK: V10 floating ball, RearActivity 3-cam, HUD Presentation & left-mirror, baseline/offsets and defaults.");
     }
 }

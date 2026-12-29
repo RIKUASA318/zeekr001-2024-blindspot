@@ -2,6 +2,14 @@ package com.zeekrview.parked;
 
 /** A launch has exactly one immutable destination. Permission errors never select another. */
 final class Policy {
+    static final int DEFAULT_MASK=3|(3<<5)|(3<<10);
+    static boolean overlaps(int mask,int w,int h,int[] r){
+        for(int i=0;i<15;i++)if((mask&(1<<i))!=0){
+            int x=i%5,y=i/5;
+            if(r[0]<(x+1)*w/5&&r[0]+r[2]>x*w/5&&r[1]<(y+1)*h/3&&r[1]+r[3]>y*h/3)return true;
+        }
+        return false;
+    }
     static int rearRatio(int index){return 50+10*clamp(index,0,2);}
     static int snapAxis(int value,int min,int max,int distance){
         int mid=min+(max-min)/2;

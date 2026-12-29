@@ -132,6 +132,7 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
 
     Video(Context context, CameraManager cm, int side, int[] profile, Consumer<String> err) {
         super(context);
+        sampling=Hardware.prefs(context).getBoolean("sample_frames",false);
         manager = cm; status = err; this.side = side; this.profile = profile.clone();
         quad.put(new float[]{-1, -1, 1, -1, -1, 1, 1, 1}).position(0);
         setOpaque(true);
@@ -337,6 +338,7 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
                     renderToCurrent(width, height, crop, a, size, .047f, .075f, .11f);
                 }
             }
+            if(changed&&sampling&&width>=8&&height>=8&&lastDraw-probeAt>=1000)probe();
             present(mainSurface);
 
             if (!teslaMode && hudSurface != EGL14.EGL_NO_SURFACE && hudW >= 4 && hudH >= 4) {
@@ -578,6 +580,26 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
     private void present(EGLSurface surface){
         if(!EGL14.eglSwapBuffers(eglDisplay,surface))
             throw new IllegalStateException("画面提交失败 0x"+Integer.toHexString(EGL14.eglGetError()));
+    }
+    private final boolean sampling;
+    private final ByteBuffer pixels=ByteBuffer.allocateDirect(8*8*4);
+    private long probeAt;
+    private int signature;
+    private volatile int repeats;
+    private void probe(){
+        pixels.clear();
+        GLES20.glReadPixels(width/2-4,height/2-4,8,8,GLES20.GL_RGBA,GLES20.GL_UNSIGNED_BYTE,pixels);
+        int current=1;
+        for(int i=0;i<256;i++)current=31*current+pixels.get(i);
+        repeats=probeAt>0&&current==signature?repeats+1:0;
+        signature=current;probeAt=lastDraw;
+    }
+    boolean repeated(){return repeats>=4;}
+    String metrics(){
+        if(first==0)return "等待首帧";
+        long span=lastFrame-first;
+        return (repeats>=4?"采样重复，请核对 · ":"")+"首帧 "+(first-startTime)+" ms · 均值 "+
+            (span<=0?"—":Long.toString(1000L*(count-1)/span))+" FPS · 最大间隔 "+longestGap+" ms";
     }
     String summary() {
         Capture c = capture;

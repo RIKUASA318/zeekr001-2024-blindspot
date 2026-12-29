@@ -100,8 +100,13 @@ final class Hardware {
         }
         return null;
     }
-    static boolean hudEnabled(Context c){return prefs(c).getBoolean("hud_enabled",true);}
-    static void setHudEnabled(Context c,boolean on){prefs(c).edit().putBoolean("hud_enabled",on).apply();}
+    static boolean hudEnabled(Context c){return !needsReview(c)&&prefs(c).getBoolean("hud_enabled",false)&&android.os.Build.FINGERPRINT.equals(prefs(c).getString("hud_build",""));}
+    static void setHudEnabled(Context c,boolean on){
+        Display d=on?findDisplay(c,hudDisplay(c)):null;
+        boolean valid=d!=null&&!matches(d)&&!needsReview(c);
+        prefs(c).edit().putBoolean("hud_enabled",valid).putString("hud_target",valid?detail(d):"")
+            .putString("hud_build",android.os.Build.FINGERPRINT).apply();
+    }
     static boolean hudLeftMirror(Context c){return prefs(c).getBoolean("hud_left_mirror",false);}
     static void setHudLeftMirror(Context c,boolean on){prefs(c).edit().putBoolean("hud_left_mirror",on).apply();}
     static boolean split(Context c){return prefs(c).getBoolean("hud_split",false);}

@@ -38,8 +38,19 @@ public final class RearActivity extends Activity {
     int stageW,stageH;
     int[] stageInsets={0,0,0,0};
     boolean closing;
+    Lamp guard;
+    private long waitingGear;
+    private final Runnable awaitPark=new Runnable(){
+        public void run(){
+            if(closing)return;
+            if(guard.safe(true)){startParked();return;}
+            if(SystemClock.elapsedRealtime()-waitingGear>=2000){abort("全屏后视要求 P 挡 · "+guard.status());return;}
+            ui.postDelayed(this,80);
+        }
+    };
     final Runnable watch=new Runnable(){public void run(){
         if(closing||video==null)return;
+        if(!guard.safe(true)){abort("驻车状态已变化，后视已关闭");return;}
         String error=video.error(android.os.SystemClock.elapsedRealtime());
         if(!error.isEmpty()){abort(error);return;}
         ui.postDelayed(this,100);
@@ -57,6 +68,10 @@ public final class RearActivity extends Activity {
             Toast.makeText(this,"请先授予相机权限",Toast.LENGTH_SHORT).show();
             exit(false);return;
         }
+        guard=new Lamp(this,true);
+        waitingGear=SystemClock.elapsedRealtime();awaitPark.run();
+    }
+    private void startParked(){
         stage=new FrameLayout(this);
         stage.setBackgroundColor(0xff080c14);
         root.addView(stage,new FrameLayout.LayoutParams(-1,-1));
@@ -166,7 +181,7 @@ public final class RearActivity extends Activity {
     void exit(boolean goHome){
         if(closing)return;
         closing=true;
-        ui.removeCallbacks(watch);
+        ui.removeCallbacks(watch);ui.removeCallbacks(awaitPark);if(guard!=null)guard.close();
         if(video!=null){video.stop();video=null;}
         if(active==this)active=null;
         DisplayService svc=DisplayService.running;
@@ -190,6 +205,7 @@ public final class RearActivity extends Activity {
         if(!closing)exit(false);
     }
     @Override protected void onDestroy(){
+        ui.removeCallbacksAndMessages(null);if(guard!=null)guard.close();
         if(video!=null){video.stop();video=null;}
         if(active==this)active=null;
         super.onDestroy();

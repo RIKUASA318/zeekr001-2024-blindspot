@@ -21,7 +21,12 @@ final class Playback {
     final Trace trace;
     final boolean auto,real;
     final Handler main=new Handler(Looper.getMainLooper());
-    Lamp lamp;
+    Lamp lamp,guard;
+    private long waitingGear;
+    private boolean requirePark(){
+        Lamp g=auto?lamp:guard;
+        return real&&(g==null||!g.safe(true));
+    }
     int side,token,testSide=1;
     boolean testOverride;
     private FrameLayout box;
@@ -39,6 +44,8 @@ final class Playback {
         try{
             if(auto){
                 lamp=new Lamp(app);trace.progress("正在监听打灯");
+            }else if(real){
+                guard=new Lamp(app,true);waitingGear=SystemClock.elapsedRealtime();
             }else display(side);
             if(!closed)tick.run();
         }catch(RuntimeException|LinkageError e){fail(auto?"L1":"W1",Hardware.explain(e));}
@@ -47,7 +54,7 @@ final class Playback {
         testOverride=on;testSide=s==2?2:1;
         if(closed)return;
         if(auto){
-            if(lamp!=null&&lamp.reversing){if(box!=null)hide();state=lamp.gearState;}else if(testOverride){
+            if(lamp!=null&&!lamp.safe(testOverride)){if(box!=null)hide();state=lamp.status();}else if(testOverride){
                 if(box==null)display(testSide);
                 else if(side!=testSide)select(testSide);
             }else{
@@ -56,11 +63,13 @@ final class Playback {
                 if(next<=0&&box!=null){capture();hide();trace.progress("退出测试画面 · "+signal());state=signal();}
                 else if(next>0&&next!=side)select(next);
             }
-        }else if(on){
+        }else if(on&&!requirePark()){
             if(box==null)display(testSide);
             else if(side!=testSide)select(testSide);
         }
     }
+    boolean repeated(){return video!=null&&video.repeated();}
+    String metrics(){return video==null?"未取流":video.metrics();}
     boolean hasImage(){return video!=null&&video.ready()&&video.error(SystemClock.elapsedRealtime()).isEmpty();}
     String signal(){return testOverride?("测试画面 · "+Policy.SIDE[testSide]):lamp==null?"":lamp.logic.state(SystemClock.elapsedRealtime());}
     private final Runnable tick=new Runnable(){
@@ -68,8 +77,15 @@ final class Playback {
             if(closed)return;
             try{
                 long now=SystemClock.elapsedRealtime();
+                if(!auto&&real){
+                    if(requirePark()){
+                        state="等待 P 挡 · "+guard.status();
+                        if(box!=null||now-waitingGear>=2000){fail("G1",state);return;}
+                    }else if(box==null)display(side);
+                }
                 if(auto){
-                    if(lamp!=null&&lamp.reversing){if(box!=null)hide();state=lamp.gearState;}else if(testOverride){
+                    if(testOverride&&requirePark()){fail("G1","手动测试要求有效 P 挡");return;}
+                    if(lamp!=null&&!lamp.safe(testOverride)){if(box!=null)hide();state=lamp.status();}else if(testOverride){
                         if(box==null)display(testSide);
                         else if(side!=testSide)select(testSide);
                     }else{
@@ -107,6 +123,7 @@ final class Playback {
         }
     };
     private void display(int value){
+        if(real&&(auto?(lamp==null||!lamp.safe(testOverride)):requirePark()))return;
         side=value;int id=++token;first=false;opened=SystemClock.elapsedRealtime();
         try{
             trace.lamp(lamp);
@@ -210,6 +227,7 @@ final class Playback {
         closed=true;main.removeCallbacksAndMessages(null);capture();
         if(!why.isEmpty())trace.progress(why);
         if(lamp!=null)lamp.close();
+        if(guard!=null)guard.close();
         hide();
     }
     private void finish(String code,String why){
@@ -217,6 +235,7 @@ final class Playback {
         closed=true;main.removeCallbacksAndMessages(null);capture();
         if(code.isEmpty())trace.progress(why);else trace.error(code,why);
         if(lamp!=null)lamp.close();
+        if(guard!=null)guard.close();
         hide();host.ended(why);
     }
 }

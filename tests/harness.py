@@ -155,6 +155,7 @@ stub("android.view.View",'''public static int VISIBLE=0,INVISIBLE=4,GONE=8;publi
  public boolean isShown(){return visible&&visibility==0;}public boolean isAttachedToWindow(){return true;}
  public int getWindowVisibility(){return visible?0:4;} public void getLocationOnScreen(int[] xy){}
  public void setPadding(int a,int b,int c,int d){}public void setContentDescription(String s){}
+ public View animate(){return this;}public View alpha(float f){return this;}public View setDuration(long n){return this;}public void start(){}
  public void post(Runnable r){r.run();}
  public void setLayoutParams(Object p){layout=p;}public Object getLayoutParams(){return layout;}
  public interface OnTouchListener {boolean onTouch(View v,MotionEvent e);}
@@ -282,7 +283,7 @@ stub(app+"Video",'''public static boolean fail,lastTesla;public static int curre
  public boolean toggleRearChannel(){forceRearTile8=!forceRearTile8;return forceRearTile8;}
  public void configureViews(int[] cL,int[] cR,int[] hL,int[] hR,int fit){lastCenterL=cL.clone();lastCenterR=cR.clone();lastHudL=hL.clone();lastHudR=hR.clone();lastFit=fit;}
  public void setView(float[] c,int r){crop=c.clone();radius=r;}public void setHudSurface(android.graphics.SurfaceTexture st,int w,int h){}public boolean ready(){return !fail;}public void setSide(int s){lastSide=s;}
- public String error(long t){return fail?"8 号未收到首帧":"";}public String summary(){return fail?"取流中":"首帧 88 ms";}
+ public String error(long t){return fail?"8 号未收到首帧":"";}public boolean repeated(){return false;}public String metrics(){return summary();}public String summary(){return fail?"取流中":"首帧 88 ms";}
 '''," extends android.view.View")
 stub(app+"Studio","")
 files=[str(f) for f in Path("src").glob("*.java") if f.stem not in ["Capture","Video","Guide","Studio","Boot"]]

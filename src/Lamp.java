@@ -13,7 +13,21 @@ final class Lamp implements Runnable {
     private Method read;
     volatile String stage="启动读取";
     private volatile boolean closed;
-    Lamp(Context c){
+    private final boolean onlyGear;
+    private volatile long lastGear=-1;
+    private volatile int gear;
+    boolean safe(boolean parked){
+        long stamp=lastGear,age=SystemClock.elapsedRealtime()-stamp;
+        int value=gear;
+        return !closed&&!reversing&&stamp>=0&&age>=0&&age<=500&&(value==4||(!parked&&(value==1||value==8)));
+    }
+    String status(){
+        if(!reversing&&!safe(false))return "挡位超时，已暂停";
+        return gearState;
+    }
+    Lamp(Context c){this(c,false);}
+    Lamp(Context c,boolean gearOnly){
+        onlyGear=gearOnly;
         app=c.getApplicationContext();
         logic=new TurnLogic(Preferences.DELAYS[Preferences.value(c,"delay",3)]);
         thread.start();work=new Handler(thread.getLooper());work.post(this);
@@ -21,21 +35,22 @@ final class Lamp implements Runnable {
     volatile String gearState="未获取挡位，无法确认倒车避让";
     private Object gears;
     private Method gearRead;
-    private boolean gearKnown; volatile boolean reversing;
+    private boolean gearKnown; volatile boolean reversing=true;
     private long retryGearAt;
     private boolean blocked(){
         if(gears==null && car!=null && SystemClock.elapsedRealtime()>=retryGearAt)connectGear();
-        if(gears==null)return gearKnown;
+        if(gears==null)return true;
         try{
-            int gear=(Integer)gearRead.invoke(gears,0x11400400,0);
-            if(gear==0){gearState="挡位未知";return gearKnown;}
+            gear=(Integer)gearRead.invoke(gears,0x11400400,0);
+            if(gear!=1&&gear!=2&&gear!=4&&gear!=8){gearState="挡位未知";return true;}
             gearKnown=true;
-            gearState=gear==2?"倒车中，已暂停联动":"挡位可读";
+            lastGear=SystemClock.elapsedRealtime();
+            gearState=gear==2?"倒车中，已暂停联动":gear==4?"P 挡 · 驻车":"非驻车挡位";
             return gear==2;
         }catch(Exception e){
             gearState=gearKnown?"挡位读取中断，已暂停联动":"挡位读取失败，避让未确认";
             gears=null;retryGearAt=SystemClock.elapsedRealtime()+5000;
-            return gearKnown;
+            return true;
         }
     }
     private void connectGear(){
@@ -56,6 +71,7 @@ final class Lamp implements Runnable {
         car=api.getMethod("createCar",Context.class).invoke(null,app);
         if(car==null)throw new IllegalStateException("车辆服务未连接");
         gears=null;retryGearAt=0;
+        if(onlyGear)return;
         stage="light_zeekr";
         manager=api.getMethod("getCarManager",String.class).invoke(car,"light_zeekr");
         if(manager==null)throw new IllegalStateException("车灯服务不可用");
@@ -72,9 +88,13 @@ final class Lamp implements Runnable {
         if(closed)return;
         long delay=80;
         try{
-            if(read==null)connect();
+            if(car==null)connect();
             long at=SystemClock.elapsedRealtime();
-            reversing=blocked();if(reversing){
+            boolean denied=blocked();
+            if(SystemClock.elapsedRealtime()-at>500){denied=true;gearState="挡位读取超时，已暂停";}
+            reversing=denied;
+            if(onlyGear){if(!closed)work.postDelayed(this,80);return;}
+            if(reversing){
                 logic.sample(-1,-1,SystemClock.elapsedRealtime(),gearState);
                 if(!closed)work.postDelayed(this,160);
                 return;
@@ -83,6 +103,7 @@ final class Lamp implements Runnable {
             long now=SystemClock.elapsedRealtime();
             if(!closed)logic.sample(l,r,now,now-at>TurnLogic.TTL?"读取超时 "+(now-at)+" ms":"");
         }catch(Exception|LinkageError ex){
+            reversing=true;gearState="车辆服务中断，已暂停";
             if(!closed)logic.sample(-1,-1,SystemClock.elapsedRealtime(),stage+" · "+Hardware.explain(ex));
             disconnect();delay=1400;
         }
