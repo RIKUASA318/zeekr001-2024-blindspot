@@ -218,8 +218,8 @@ final class Policy {
         Box(int w,int h,int insetSide,int insetTop,int insetBottom){
             sw=Math.max(1,w);sh=Math.max(1,h);
             margin=Math.max(Math.round(sw*.012f),clamp(insetSide,0,sw/3));
-            top=Math.max(Math.round(sh*.045f),clamp(insetTop,0,sh/3));
-            limit=sh-Math.max(Math.round(sh*.114f),clamp(insetBottom,0,sh/3));
+            top=Math.max(centerTop(sh),clamp(insetTop,0,sh/3));
+            limit=sh-Math.max(centerBottom(sh),clamp(insetBottom,0,sh/3));
             availW=Math.max(1,sw-margin*2);availH=Math.max(1,limit-top);
             minW=Math.min(availW,Math.max(160,Math.round(sw*.11f)));
             minH=Math.min(availH,Math.max(110,Math.round(sh*.11f)));
@@ -400,6 +400,9 @@ final class Policy {
     }
     // In-app RearActivity stage insets [left, top, right, bottom]:
     // Zeekr OS hides the launcher's left sidebar inside an Activity, so fill horizontally edge-to-edge (0 left/right) with a thin top/bottom seam.
+    // OS 7.2.5 photo-based minimums, not firmware-reported dimensions.
+    static int centerTop(int h){return Math.round(h*.09f);}
+    static int centerBottom(int h){return Math.round(h*.115f);}
     static int[] rearStageInsets(int pageW,int pageH){
         int ph=Math.max(400,pageH);
         int padY=Math.max(8,Math.round(ph*.010f));

@@ -270,7 +270,7 @@ public final class Main extends Panel {
                 int x=i==1?124:502;
                 boolean pick=testSide==i;
                 block(x,308,346,216,pick?surface:base,28,pick?accent:surface);
-                TextView hit=label(x,308,346,216,i==1?"选左后":"选右后",34,pick?(ink==WHITE?0xff98ded6:accent):soft,true);
+                TextView hit=label(x,308,346,216,i==1?"选左后":"选右后",34,pick?(ink==WHITE?0xffffa167:accent):soft,true);
                 hit.setGravity(Gravity.CENTER);
                 hit.setFocusable(true);
                 hit.setOnClickListener(v->{selectTestSide(side);redraw();});
@@ -382,7 +382,9 @@ public final class Main extends Panel {
         for(int i=0;i<4;i++){
             int index=i;
             int left=stacked?78+i%2*416:78,top=stacked?132+i/2*98:153+i*108;
-            paint(key(left,top,stacked?400:370,GROUPS[i],()->{category=index;redraw();}),category==i);
+            TextView item=key(left,top,stacked?400:370,GROUPS[i],()->{category=index;redraw();});
+            item.setBackground(shape(category==i?surface:0x00000000,14,0));
+            item.setTextColor(category==i?ink:soft);
         }
         label(stacked?610:84,stacked?38:608,270,74,"v"+appVersion(),24,soft,false);
         block(x,y,w,stacked?968:656,base,32,0);
@@ -423,9 +425,9 @@ public final class Main extends Panel {
                 });
                 hit.setBackground(shape(base,18,0));
                 hit.setContentDescription(title+(on?"，已开启":"，已关闭"));
-                label(x+38,top,w-230,84,title,28,ink,false);
-                block(right-94,top+16,94,52,on?accent:surface,26,0);
-                block(right-(on?46:88),top+22,40,40,on?WHITE:soft,20,0);
+                label(x+160,top,w-220,84,title,28,ink,false);
+                block(x+38,top+16,94,52,on?0xffdf601a:surface,26,0);
+                block(x+(on?86:44),top+22,40,40,WHITE,20,0);
             }else{
                 label(x+38,top,w-410,84,title,28,ink,false);
                 TextView b=key(right-312,top,312,actions[category][i],links[category][i]);
@@ -441,7 +443,7 @@ public final class Main extends Panel {
         soft=night?MUTED:0xff54626a;
         surface=night?0xff293439:0xffe5ebed;
         base=night?0xff1c252a:0xffffffff;
-        accent=night?0xff32676e:0xff265e65;
+        accent=night?0xff994019:0xffad430e;
         page.setBackgroundColor(night?BG:0xfff2f5f5);
         String[] names={"跟随系统","日间","夜间"};
         if(section==3){
@@ -490,8 +492,9 @@ public final class Main extends Panel {
         for(int i=0;i<4;i++){
             int index=i;
             TextView nav=key(86+369*i,783,362,tabs[i],()->navigate(index));
-            nav.setBackground(shape(i==section?surface:base,25,0));
-            nav.setTextColor(i==section?(night?0xff98ded6:accent):soft);
+            nav.setBackground(shape(base,14,0));
+            nav.setTextColor(i==section?(night?0xffffa167:accent):soft);
+            if(i==section)block(204+369*i,858,126,5,0xffed712b,2,0);
             ImageView symbol=new ImageView(this);
             symbol.setImageResource(asset((night?"navn":"navd")+i));
             place(symbol,181+369*i,807,36,36);

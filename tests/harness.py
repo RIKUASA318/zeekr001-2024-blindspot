@@ -163,7 +163,7 @@ stub("android.view.View",'''public static int VISIBLE=0,INVISIBLE=4,GONE=8;publi
  public Object foreground;public void setForeground(Object d){foreground=d;}public void setBackground(Object g){}public void setBackgroundColor(int col){bgColor=col;}public void setFocusable(boolean b){}
  public void setOutlineProvider(Object p){}public void setClipToOutline(boolean b){clipOutline=b;}public void invalidateOutline(){}
  public void setVisibility(int n){visibility=n;}public void setEnabled(boolean b){enabled=b;} public void setAlpha(float a){alpha=a;}
- public int vw=1640,vh=900,originY,barTop,barBottom;
+ public boolean centerScreen;public android.view.Display getDisplay(){return !centerScreen?null:new android.view.Display(0){public void getRealSize(android.graphics.Point p){p.x=2560;p.y=1600;}};} public int vw=1640,vh=900,originY,barTop,barBottom;
  public int getWidth(){return vw;}public int getHeight(){return vh;}
  public void getWindowVisibleDisplayFrame(android.graphics.Rect r){if(barTop+barBottom>0)r.set(0,barTop,vw,vh+originY-barBottom);}
  public interface InsetsListener{WindowInsets apply(View v,WindowInsets i);}

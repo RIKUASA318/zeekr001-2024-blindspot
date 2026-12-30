@@ -121,9 +121,13 @@ public final class RearActivity extends Activity {
         leftTag.setOnClickListener(v->{focus=focus==1?0:1;applyLayout();});
         rightTag.setOnClickListener(v->{focus=focus==2?0:2;applyLayout();});
         applyLayout();
+        root.setOnApplyWindowInsetsListener((v,insets)->{
+            v.post(()->layoutStage(v.getWidth(),v.getHeight()));
+            return v.onApplyWindowInsets(insets);
+        });
         root.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
             int w=r-l,h=b-t;
-            if(!closing&&w>0&&h>0&&(w!=or-ol||h!=ob-ot))root.post(()->layoutStage(w,h));
+            if(!closing&&w>0&&h>0&&(w!=or-ol||h!=ob-ot||l!=ol||t!=ot))root.post(()->layoutStage(w,h));
         });
     }
 

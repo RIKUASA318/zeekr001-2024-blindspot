@@ -61,7 +61,7 @@ abstract class Panel extends Activity {
             " px\n窗口内避让（左 / 上 / 右 / 下）  "+safeLeft+" / "+safeTop+" / "+
             (page.getWidth()-safeLeft-usableW)+" / "+(page.getHeight()-safeTop-usableH)+
             " px\n首页布局  "+(stacked?"上下分区":usableW>2f*usableH?"宽屏双栏":"双栏")+
-            "\n仅计入与应用重叠的系统可见边界。未上报的原厂浮层需驻车核对。";
+            "\n大屏按系统可见区与顶部 9%、底部 11.5% 预留区的交集布局。请驻车核对。";
     }
     abstract void redraw();
     @Override protected void onCreate(Bundle state){
@@ -69,7 +69,7 @@ abstract class Panel extends Activity {
         getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
         page=new FrameLayout(this);page.setBackgroundColor(BG);setContentView(page);
         page.addOnLayoutChangeListener((v,l,t,r,b,a,c,d,e)->{
-            if(r-l>0&&b-t>0&&(r-l!=d-a||b-t!=e-c))queueResize();
+            if(r-l>0&&b-t>0&&(r-l!=d-a||b-t!=e-c||l!=a||t!=c))queueResize();
         });
         page.setOnApplyWindowInsetsListener((v,insets)->{
             queueResize();
@@ -113,9 +113,9 @@ abstract class Panel extends Activity {
         // Native view states follow touch cancellation and D-pad focus independently.
         StateListDrawable feedback=new StateListDrawable();
         feedback.addState(new int[]{android.R.attr.state_enabled,android.R.attr.state_pressed},
-            shape(0x38509692,18,0));
+            shape(0x29dc691f,18,0));
         feedback.addState(new int[]{android.R.attr.state_enabled,android.R.attr.state_focused},
-            shape(0x18509692,18,0xff51ada6));
+            shape(0x18dc691f,18,0xffe77a36));
         feedback.addState(new int[0],new ColorDrawable(0));
         t.setForeground(feedback);
         t.setFocusable(true);tone(t,0);return t;

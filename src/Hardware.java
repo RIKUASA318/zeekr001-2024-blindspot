@@ -278,6 +278,19 @@ final class Hardware {
         view.getWindowVisibleDisplayFrame(r);
         r.offset(-origin[0],-origin[1]);
         if(!r.intersect(0,0,w,h))r.set(0,0,w,h);
+        // The center display can composite OEM bars outside Android's insets.
+        // Intersect in screen space so an already shifted window pays only the overlap.
+        try{
+            Display display=view.getDisplay();
+            if(display!=null&&display.getDisplayId()==0){
+                Point size=new Point();display.getRealSize(size);
+                if(size.x>=1920&&size.y>=1080&&size.x>size.y){
+                    int top=Math.max(r.top,Policy.centerTop(size.y)-origin[1]);
+                    int end=Math.min(r.bottom,size.y-Policy.centerBottom(size.y)-origin[1]);
+                    if(end>top)r.set(r.left,top,r.right,end);
+                }
+            }
+        }catch(RuntimeException ignored){ /* A detached view may lose its display. */ }
         return r;
     }
     static Policy.Box box(Context c){

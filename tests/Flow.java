@@ -67,12 +67,15 @@ public class Flow {
     static void light(int code,long ms){Car.code=code;Handler.advance(ms);}
     static void screenChecks(){
         int beforeHudReads=DisplayManager.reads;boolean prior=a.advanced;a.advanced=false;int pages=0;
-        for(int[] d:new int[][]{{2560,1440,64,144,0},{2560,1232,64,0,64},{2560,1080,0,0,0},
+        for(int[] d:new int[][]{{2560,1600,0,0,0,144,1272},{2560,1272,144,0,144,0,1272},
+                {2560,1600,176,208,0,176,1216},{2560,1440,80,0,80,64,1272},
+                {1080,1600,0,0,0,144,1272},{2560,1440,64,144,0},{2560,1232,64,0,64},{2560,1080,0,0,0},
                 {1920,1080,0,0,0},{1640,900,0,0,0},{1280,1100,0,0,0},{1080,1200,0,0,0},
                 {900,1280,48,90,0},{800,800,0,0,0},{1024,600,0,0,0},{720,1280,24,80,0}}){
-            FrameLayout v=a.page;v.vw=d[0];v.vh=d[1];v.barTop=d[2];v.barBottom=d[3];v.originY=d[4];
+            FrameLayout v=a.page;v.vw=d[0];v.vh=d[1];v.barTop=d[2];v.barBottom=d[3];v.originY=d[4];v.centerScreen=d.length>5;
             a.resize();
-            assert a.safeTop==d[2]-d[4]&&a.usableH==d[1]-d[2]-d[3]+d[4];
+            if(v.centerScreen)assert a.safeTop==d[5]&&a.usableH==d[6];
+            else assert a.safeTop==d[2]-d[4]&&a.usableH==d[1]-d[2]-d[3]+d[4];
             for(int i=0;i<7;i++){
                 a.category=Math.max(0,i-3);a.section=Math.min(i,3);a.redraw();pages++;
                 java.util.List<FrameLayout.LayoutParams> buttons=new java.util.ArrayList<>();
@@ -90,6 +93,8 @@ public class Flow {
             }
         }
         a.advanced=prior;a.category=0;a.section=0;a.page.vw=1640;a.page.vh=900;a.page.barTop=a.page.barBottom=0;a.resize();
+        Box full=new Box(2560,1600);full.place(0,0);assert full.y>=144;
+        full.place(0,3000);assert full.y+full.height<=1416;
         Box b=new Box(2560,1440,100,120,250);b.place(0,3000);
         assert b.x>=100&&b.y>=120&&b.y+b.height<=1190;
         assert DisplayManager.reads>beforeHudReads; // HUD preview queries attached displays.
@@ -490,6 +495,9 @@ public class Flow {
         // v3.10.9: In-app RearActivity fills horizontal width edge-to-edge (0 left/right insets), with WRAP_CONTENT pills
         RearActivity ra=RearActivity.active;
         assert ra.root.bgColor==Panel.BG&&ra.stageInsets[0]==0&&ra.stageInsets[2]==0&&ra.stageW==2560;
+        ra.root.centerScreen=true;ra.layoutStage(2560,1600);
+        assert ra.stageInsets[1]==144&&ra.stageInsets[3]==184&&ra.stageH==1272;
+        ra.root.centerScreen=false;ra.layoutStage(2560,1440);
         FrameLayout.LayoutParams clp=(FrameLayout.LayoutParams)ra.closeBtn.layout;
         FrameLayout.LayoutParams rlp=(FrameLayout.LayoutParams)ra.rearTag.layout;
         assert clp.gravity==(Gravity.TOP|Gravity.LEFT)&&clp.height>=96&&clp.width==FrameLayout.LayoutParams.WRAP_CONTENT&&ra.closeBtn.minWidth>=260;
