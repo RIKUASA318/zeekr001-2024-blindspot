@@ -101,7 +101,7 @@ public final class Main extends Panel {
             firstResume=false;
             if(DisplayService.recover(this)){
                 pendingCamera=pendingTest=pendingTesla=false;
-                section=3;advanced=false;tab=HOME;Hardware.setHudEnabled(this,false);
+                section=3;category=1;advanced=false;tab=HOME;Hardware.setHudEnabled(this,false);
                 info="异常恢复 · 自动启动及 HUD 已关闭，请重新检查权限";
             }
             if(changedBuild())store.edit().putBoolean("launch_link",false).putBoolean("hud_enabled",false).apply();
@@ -298,18 +298,6 @@ public final class Main extends Panel {
             block(x+Math.round(rect[0]*fit),y+Math.round(rect[1]*fit),Math.round(rect[2]*fit),Math.round(rect[3]*fit),0xff307be0,9,0xff8bcaff);
             paint(key(130,596,337,"预览左侧",()->{previewSide=1;redraw();}),previewSide==1);
             paint(key(500,596,337,"预览右侧",()->{previewSide=2;redraw();}),previewSide==2);
-        }else{
-            block(78,174,816,526,base,34,0);
-            label(126,214,710,70,"权限检查",36,ink,true);
-            String[] rows={"相机","中控悬浮窗","应用版本"};
-            for(int i=0;i<3;i++){
-                if(i>0)block(126,309+105*i,714,2,surface,1,0);
-                label(126,321+105*i,364,80,rows[i],29,ink,true);
-                TextView value=label(550,321+105*i,300,80,"v"+appVersion(),28,soft,false);
-                value.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
-                if(i==0)cameraState=value;
-                if(i==1)overlayState=value;
-            }
         }
     }
     static boolean useNight(int theme,int uiMode){
@@ -354,16 +342,10 @@ public final class Main extends Panel {
         if(region==0){super.place(v,x,y,w,h);return;}
         float fx=x,fy=y,fw=w,fh=h;
         boolean proportional=region==LEFT&&(section==0||section==2);
-        if(stacked){
+        if(stacked&&region!=SETTINGS_BODY){
             if(region==HEADER){
-                if(section==3){
-                    boolean themes=x>=954;
-                    float factor=816f/(themes?610:782);
-                    fx=78+(x-(themes?954:78))*factor;fw=w*factor;fy=themes?108:14;
-                }else{
-                    if(x>=954)fx=894-w;
-                    fy=64;
-                }
+                if(x>=954)fx=894-w;
+                fy=64;
             }else if(region==LEFT)fy+=74;
             else if(region==RIGHT){fx=78+(x-954)*816f/610;fw=w*816f/610;fy+=626;}
             else{
@@ -388,6 +370,70 @@ public final class Main extends Panel {
         lp.leftMargin=Math.round(contentX+l);lp.topMargin=Math.round(contentY+t);
         page.addView(v,lp);
     }
+    int category;
+    private static final int SETTINGS_BODY=8;
+    private static final String[] GROUPS={"显示与主题","设备与权限","影像与校准","方案与维护"};
+    private static final String[] OPTIONS={"hud_dim","hud_plain","fade","sample_frames"};
+    private void settingsPage(int theme,String[] names){
+        region=SETTINGS_BODY;
+        int x=stacked?78:500,w=stacked?816:1064,y=stacked?338:40;
+        int gap=stacked?174:110;
+        label(78,38,380,80,"设置",44,ink,true);
+        for(int i=0;i<4;i++){
+            int index=i;
+            int left=stacked?78+i%2*416:78,top=stacked?132+i/2*98:153+i*108;
+            paint(key(left,top,stacked?400:370,GROUPS[i],()->{category=index;redraw();}),category==i);
+        }
+        label(stacked?610:84,stacked?38:608,270,74,"v"+appVersion(),24,soft,false);
+        block(x,y,w,stacked?968:656,base,32,0);
+        label(x+38,y+18,w-76,74,GROUPS[category],36,ink,true);
+        int right=x+w-38;
+        if(category==0){
+            int width=stacked?160:194;
+            label(x+38,y+101,210,84,"界面主题",28,ink,true);
+            for(int i=0;i<3;i++){
+                int n=i;
+                paint(key(right-3*width-24+i*(width+12),y+101,width,names[i],()->setThemeMode(n)),theme==i);
+            }
+        }
+        String[][] titles={{"HUD 夜间柔光","隐藏 HUD 常规标签","悬浮窗控件淡入","重复画面提醒"},
+            {"相机权限","中控悬浮窗","车机兼容性","窗口与系统栏","运行诊断"},
+            {"大小、边框与收起时间","HUD 位置与大小","车速与导航区域","影像参数与显示方式"},
+            {"保存或切换三组配置","导入、导出与本地安装包","查看屏幕可用区域","检查设备状态"}};
+        String[][] actions={{},{"","","设备检测","屏幕适配诊断","诊断（停止显示）"},
+            {"悬浮窗设置","投影校准","标记 HUD 避让区","高级面板"},
+            {"方案与安全","备份与更新","屏幕适配诊断","设备检测"}};
+        Runnable screen=()->dialogBuilder().setTitle("屏幕适配诊断").setMessage(dimensions()+
+            "\n基础缩放  "+Math.round(scale*100)+"%\n"+Hardware.screens(this)).setPositiveButton("关闭",null).show();
+        Runnable[][] links={{},{this::askCamera,this::overlaySettings,()->studio(1),screen,this::openReport},
+            {()->studio(0),()->studio(3),()->studio(5),this::calibration},
+            {()->studio(4),()->studio(2),screen,()->studio(1)}};
+        for(int i=0;i<titles[category].length;i++){
+            int row=i+(category==0?1:0),top=y+101+gap*row;
+            if(row>0)block(x+38,top-(gap-84)/2,w-76,2,surface,0,0);
+            String title=titles[category][i];
+            if(category==0){
+                String pref=OPTIONS[i];
+                boolean on=store.getBoolean(pref,false);
+                TextView hit=button(x+24,top,w-48,84,"",26,()->{
+                    if(DisplayService.running!=null||DisplayService.waiting>=0){
+                        info="请先停止显示并关闭悬浮圆球，再修改配置";refresh();return;
+                    }
+                    store.edit().putBoolean(pref,!on).apply();info="";redraw();
+                });
+                hit.setBackground(shape(base,18,0));
+                hit.setContentDescription(title+(on?"，已开启":"，已关闭"));
+                label(x+38,top,w-230,84,title,28,ink,false);
+                block(right-94,top+16,94,52,on?accent:surface,26,0);
+                block(right-(on?46:88),top+22,40,40,on?WHITE:soft,20,0);
+            }else{
+                label(x+38,top,w-410,84,title,28,ink,false);
+                TextView b=key(right-312,top,312,actions[category][i],links[category][i]);
+                if(category==1&&i==0)cameraState=b;
+                if(category==1&&i==1)overlayState=b;
+            }
+        }
+    }
     private void drawDashboard(){
         int theme=clamp(store.getInt("theme_mode",0),0,2);
         boolean night=useNight(theme,getResources().getConfiguration().uiMode);
@@ -399,20 +445,7 @@ public final class Main extends Panel {
         page.setBackgroundColor(night?BG:0xfff2f5f5);
         String[] names={"跟随系统","日间","夜间"};
         if(section==3){
-            key(78,40,238,"设备检测",()->studio(1));
-            key(330,40,264,"高级面板",this::calibration);
-            key(608,40,252,"更多设置",()->dialogBuilder().setTitle("更多设置")
-                .setItems(new String[]{"方案与安全","备份与更新","屏幕适配诊断"},(dialog,index)->{
-                    if(index==2)dialogBuilder().setTitle("屏幕适配诊断").setMessage(dimensions()+
-                        "\n字号和车图缩放  "+Math.round(Math.min(usableW/(stacked?972f:1640f),usableH/(stacked?1540f:900f))*100)+"%"+
-                        "\n"+Hardware.screens(this)).setPositiveButton("关闭",null).show();
-                    else studio(index==0?4:2);
-                })
-                .setNegativeButton("取消",null).show());
-            for(int i=0;i<names.length;i++){
-                int choice=i;
-                paint(key(954+i*207,40,196,names[i],()->setThemeMode(choice)),theme==i);
-            }
+            settingsPage(theme,names);
         }else{
             if(section==0){
                 key(338,40,224,"转向演示",()->{
@@ -427,27 +460,27 @@ public final class Main extends Panel {
             emergency.setTextColor(night?RED:0xffac2436);
             TextView themeButton=key(1252,40,312,"◐  "+names[theme]+(theme==0?(night?" · 夜":" · 日"):""),()->setThemeMode((theme+1)%3));
             themeButton.setContentDescription("切换主题，当前"+names[theme]+(night?"，夜间":"，日间"));
-        }
-        region=LEFT;illustration();
-        region=RIGHT;
-        block(954,174,610,526,base,34,0);
-        if(section==0){
-            label(1000,214,520,84,"打灯补盲",49,ink,true);
-            mode=lines(1000,304,520,85,"",30,accent,2);
-            label(1000,393,530,52,"随转向灯显示，双闪时自动收起",25,soft,false);
-            action=key(995,472,528,"",this::toggle);
-            secondary=key(995,575,528,"全屏后视",this::openTeslaScreen);
-        }else{
-            String[] titles={"","环视影像","抬头显示","设备与权限"};
-            String[] hints={"","驻车测试 60 秒，可在调节页续时一次。","蓝框为投影，琥珀色为手动避让区。","车机升级后，请重新检查权限和画面。"};
-            label(998,202,530,77,titles[section],43,ink,true);
-            label(998,283,532,48,hints[section],24,soft,false);
-            mode=label(998,337,530,54,"",25,soft,true);
-            action=key(995,406,528,"",section==1?this::toggleTestDisplay:section==2?this::toggleHud:this::askCamera);
-            secondary=key(995,502,528,section==1?"全屏后视":section==2?"选择 HUD 屏幕":"悬浮窗权限",
-                section==1?this::openTeslaScreen:section==2?()->pickHud(false):this::overlaySettings);
-            key(995,598,528,section==1?"画面调节":section==2?"投影校准":"诊断（停止显示）",
-                section==1?this::calibration:section==2?()->studio(3):this::openReport);
+            region=LEFT;illustration();
+            region=RIGHT;
+            block(954,174,610,526,base,34,0);
+            if(section==0){
+                label(1000,214,520,84,"打灯补盲",49,ink,true);
+                mode=lines(1000,304,520,85,"",30,accent,2);
+                label(1000,393,530,52,"随转向灯显示，双闪时自动收起",25,soft,false);
+                action=key(995,472,528,"",this::toggle);
+                secondary=key(995,575,528,"全屏后视",this::openTeslaScreen);
+            }else{
+                String[] titles={"","环视影像","抬头显示","设备与权限"};
+                String[] hints={"","驻车测试 60 秒，可在调节页续时一次。","蓝框为投影，琥珀色为手动避让区。","车机升级后，请重新检查权限和画面。"};
+                label(998,202,530,77,titles[section],43,ink,true);
+                label(998,283,532,48,hints[section],24,soft,false);
+                mode=label(998,337,530,54,"",25,soft,true);
+                action=key(995,406,528,"",section==1?this::toggleTestDisplay:section==2?this::toggleHud:this::askCamera);
+                secondary=key(995,502,528,section==1?"全屏后视":section==2?"选择 HUD 屏幕":"悬浮窗权限",
+                    section==1?this::openTeslaScreen:section==2?()->pickHud(false):this::overlaySettings);
+                key(995,598,528,section==1?"画面调节":section==2?"投影校准":"诊断（停止显示）",
+                    section==1?this::calibration:section==2?()->studio(3):this::openReport);
+            }
         }
         region=NOTE;
         liveNote=label(80,707,1480,65,"",23,soft,false);
@@ -517,18 +550,21 @@ public final class Main extends Panel {
             mode.setTextColor(warning||test?(ink==WHITE?0xffffbd77:0xff995000):active?(ink==WHITE?SEA:0xff006556):soft);
             detail="●  "+detail;
         }
-        text(mode,detail);
-        text(action,waiting()?"正在启动":title);
-        int fill=section==0&&active?0xffb43b40:accent;
-        if(!Integer.valueOf(fill).equals(action.getTag())){
-            action.setTag(fill);action.setBackground(shape(fill,22,0));action.setTextColor(WHITE);
+        if(section!=3){
+            text(mode,detail);
+            text(action,waiting()?"正在启动":title);
+            int fill=section==0&&active?0xffb43b40:accent;
+            if(!Integer.valueOf(fill).equals(action.getTag())){
+                action.setTag(fill);action.setBackground(shape(fill,22,0));action.setTextColor(WHITE);
+            }
+            enable(action,!waiting());
+            enable(secondary,!waiting());
+        }else if(category==1){
+            text(cameraState,camera?"已授权":"获取相机权限");
+            text(overlayState,overlay.allowed?"已授权 · 管理":"悬浮窗权限");
+            enable(cameraState,!waiting()&&!camera);
+            enable(overlayState,!waiting());
         }
-        if(section==3){
-            text(cameraState,camera?"已授权":"待授权");
-            text(overlayState,overlay.allowed?"已授权":"待授权");
-        }
-        enable(action,!waiting()&&!(section==3&&camera));
-        enable(secondary,!waiting());
         String failure=trace.get("failure");
         if(!test&&info.startsWith("已开启盲区测试画面"))info="";
         String note=!failure.isEmpty()&&!active?failure:!info.isEmpty()?info:
@@ -541,6 +577,8 @@ public final class Main extends Panel {
             !review&&info.isEmpty())
             note="点击扇形选侧   ·   点击车身切换视角";
         if(svc!=null&&svc.engine!=null&&svc.engine.repeated())note="画面采样持续重复，可能是静止场景。请核对实时性，异常时紧急停止。";
+        if(section==3&&category==0&&!active&&!review&&failure.isEmpty()&&info.isEmpty())
+            note="重复画面仅在本地比对，不保存图像。静止场景也可能触发提醒。";
         text(liveNote,note);
     }
 

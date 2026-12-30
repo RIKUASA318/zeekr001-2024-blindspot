@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>001补盲 · 3.3.0 演示</title>
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>001补盲 · 3.4.0 演示</title>
 <style>
 *{box-sizing:border-box}body{margin:0;--bg:#f2f5f5;--card:white;--fg:#19262b;--muted:#54626a;--fill:#e6eef8;--accent:#1463cf;background:var(--bg);color:var(--fg);font:26px 'Noto Sans CJK SC',sans-serif}
 body.dark{--bg:#0e121a;--card:#1c252a;--fg:#f4f6fc;--muted:#acbdd2;--fill:#293439;--accent:#2468c6}
@@ -121,6 +121,24 @@ footer svg{left:calc(50% - 84px)}
 .stack nav{grid-column:1/-1;width:100%}
 .stack header:has(nav) button{width:100%!important;flex:1}
 main:has(#tools:not([hidden]))>:is(article,header,footer,#note){display:none}
+.prefs{position:absolute;inset:4.44% 4.76% 22.66%;display:grid;grid-template-columns:25% 1fr;gap:3.5%}
+.categories{display:grid;gap:22px;grid-template-rows:90px repeat(4,84px) auto;align-items:center}
+.categories span{color:var(--muted)}
+.sheet{padding:22px 38px;background:var(--card);border-radius:32px;display:grid;grid-template-rows:75px repeat(5,1fr);font-size:28px}
+.sheet b{font-size:36px;align-self:center}
+.sheet>div,.sheet>[role=switch]{display:flex;align-items:center;gap:12px;height:100%;border-radius:0;border-top:2px solid var(--fill);color:var(--fg);background:transparent;padding:0;font-weight:400}
+.sheet>div:first-of-type{border:none}
+.sheet div button{width:194px}
+.sheet div button:only-child{width:312px}
+.sheet div button:first-child,.sheet i{margin-left:auto}
+.sheet i{width:94px;height:52px;background:var(--fill);border-radius:32px;padding:6px}
+.sheet i:after{content:'';display:block;background:var(--muted);border-radius:50%;width:40px;height:40px}
+.sheet [aria-checked=true] i{background:var(--accent)}
+.sheet [aria-checked=true] i:after{background:white;margin-left:auto}
+.stack .prefs{inset:2.5% 8% 15%;grid-template-columns:1fr;grid-template-rows:274px 1fr;gap:24px}
+.stack .categories{grid-template-columns:1fr 1fr;grid-template-rows:76px 84px 84px;gap:14px}
+.stack .categories span{grid-area:1/2;text-align:right}
+.stack .sheet div button:not(:only-child){width:160px}
 </style>
 <main><header></header>
 <article></article><div id="note">界面演示　 /　 相机待授权　 /　 悬浮窗待授权</div><footer></footer><div id="tools" hidden></div><dialog id="more"><form method="dialog"><button onclick="alert('浏览器演示窗口 '+innerWidth+' × '+innerHeight+' CSS px')">屏幕适配诊断</button><button onclick="tools(4)">方案与安全</button><button onclick="tools(2)">备份与更新</button><button>取消</button></form></dialog></main>
@@ -133,6 +151,28 @@ const pages=[
 let side=0
 let currentPage=0
 const themes=['跟随系统','日间','夜间']
+let group=0
+function settings(){
+ const names=['显示与主题','设备与权限','影像与校准','方案与维护']
+ const links=[[],[['相机权限','获取相机权限'],['中控悬浮窗','悬浮窗权限'],['车机兼容性','设备检测',1],['窗口与系统栏','屏幕适配诊断',9],['运行诊断','诊断（停止显示）']],
+ [['大小、边框与收起时间','悬浮窗设置',0],['HUD 位置与大小','投影校准',3],['车速与导航区域','标记 HUD 避让区',5],['影像参数与显示方式','高级面板']],
+ [['保存或切换三组配置','方案与安全',4],['导入、导出与本地安装包','备份与更新',2],['查看屏幕可用区域','屏幕适配诊断',9],['检查设备状态','设备检测',1]]]
+ const panel=document.querySelector('article')
+ document.querySelector('header').innerHTML=''
+ document.querySelector('#note').textContent=group?'界面演示　 /　 相机待授权　 /　 悬浮窗待授权':'重复画面仅在本地比对，不保存图像。静止场景也可能触发提醒。'
+ panel.innerHTML='<div class="prefs"><div class="categories"><strong>设置</strong>'+names.map((n,i)=>'<button class="'+(group===i?'on':'')+'" onclick="group='+i+';settings()">'+n+'</button>').join('')+'<span>v3.4.0</span></div><div class="sheet"><b>'+names[group]+'</b></div></div>'
+ const sheet=panel.querySelector('.sheet')
+ if(group===0){
+  sheet.innerHTML+='<div>界面主题'+themes.map((s,i)=>'<button class="'+(mode===i?'on':'')+'" onclick="theme('+i+')">'+s+'</button>').join('')+'</div>'
+  ;['HUD 夜间柔光','隐藏 HUD 常规标签','悬浮窗控件淡入','重复画面提醒'].forEach((s,i)=>{
+   sheet.innerHTML+='<button role="switch" aria-checked="'+options[i]+'" onclick="options['+i+']=!options['+i+'];settings()">'+s+'<i></i></button>'
+  })
+ }else for(const [title,label,t] of links[group]){
+  let run=t===9?'screenInfo()':t==null?'explain()':'tools('+t+')'
+  sheet.innerHTML+='<div>'+title+'<button onclick="'+run+'">'+label+'</button></div>'
+ }
+}
+function screenInfo(){alert('浏览器演示窗口 '+innerWidth+' × '+innerHeight+' CSS px')}
 function show(i){
  clearInterval(timer)
  if(i!==currentPage)view=0
@@ -145,11 +185,12 @@ const left=[
 `<aside class="car ${view===1?'alt side':view===2?'alt front':''}"><button class="area left" onclick="pick(0)">左后区域</button><button class="area right" onclick="pick(1)">右后区域</button><img id="car" role="button" tabindex="0" alt="切换车辆视角" onkeydown="if(event.key==='Enter')flip()" onclick="flip()" src="${cars[view]}"><div class="dots">${cars.map((_,i)=>'<i class="'+(i===view?'current':'')+'"></i>').join('')}</div></aside>`,
 '<aside><h2>测试方向</h2><div class="pair">'+['选左后','选右后'].map((s,j)=>'<button class="'+(j===side?'on':'')+'" onclick="pick('+j+')">'+s+'</button>').join('')+'</div><button style="width:48%" onclick="tools(0)">悬浮窗设置</button> <button style="width:48%" onclick="gestures()">手势指南</button></aside>',
 '<aside class="hud">示例　 /　 1024 × 576<div class="screen"><div></div></div><button onclick="project(1)">预览左侧</button><button onclick="project(0)">预览右侧</button></aside>',
-'<aside><h2>权限检查</h2>'+['相机','中控悬浮窗','应用版本'].map((s,j)=>'<div class="row"><b>'+s+'</b><span>'+(j===2?'v3.3.0':'待授权')+'</span></div>').join('')+'</aside>']
+'<aside><h2>权限检查</h2>'+['相机','中控悬浮窗','应用版本'].map((s,j)=>'<div class="row"><b>'+s+'</b><span>'+(j===2?'v3.4.0':'待授权')+'</span></div>').join('')+'</aside>']
 document.querySelector('article').innerHTML=left[i]+(i===0?'<section class="home"><h1>'+title+'</h1><p class="state">'+state+'</p><p>'+hint+'</p>':'<section><h1>'+title+'</h1><p>'+hint+'</p><p>'+(state||'当前选择　 /　 '+(side?'右后':'左后'))+'</p>')+actions.map(s=>'<button>'+s+'</button>').join('')+'</section>'
 if(i===2)project(hudSide===0)
 const icons=['M3 10L12 3L21 10V20H15V14H9V20H3Z', 'M3 5H21V19H3ZM16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12', 'M2 16L4 5H20L22 16ZM7 20H17M8 12L12 9L16 12', 'M3 7H7M13 7H21M3 17H11M17 17H21M13 7A3 3 0 1 1 7 7A3 3 0 1 1 13 7M17 17A3 3 0 1 1 11 17A3 3 0 1 1 17 17']
 document.querySelector('footer').innerHTML=['首页','影像','HUD','设置'].map((s,j)=>'<button class="'+(j===i?'on':'')+'" onclick="'+(j<4?'show('+j+')':'explain()')+'"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[j]+'"/></svg>'+s+'</button>').join('')
+if(i===3){settings();return}
 document.querySelectorAll('section button').forEach(b=>b.onclick=()=>b.innerText==='全屏后视'?rear():b.innerText==='查看影像'?show(1):b.innerText==='设备与权限'?show(3):b.innerText==='投影校准'?tools(3):explain())
 }
 function pick(s){side=s;hudSide=s;show(1)}

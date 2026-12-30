@@ -10,7 +10,7 @@
 
 ![转向演示，橙色扇区仅表示方向](docs/signal.png)
 
-首次使用请挂 P 挡，在「设置 → 设备检测」核对权限并运行自检。升级前请备份配置，车机 OTA 后重新核对影像方向与 HUD 位置。
+首次使用请挂 P 挡，在「设置 → 设备与权限 → 设备检测」核对权限并运行自检。升级前请备份配置，车机 OTA 后重新核对影像方向与 HUD 位置。
 
 [使用与构建指南](docs/guide.md) · [驻车检查表](docs/parked-check.md) · [反馈问题](https://github.com/RIKUASA318/zeekr001-2024-blindspot/issues/new/choose) · [性能对照](docs/performance.md) · [更新日志](CHANGELOG.md)
 

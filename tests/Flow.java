@@ -30,13 +30,16 @@ public class Flow {
         tap("影像");assert all().contains("悬浮窗设置");tap("选右后");assert a.testSide==2;tap("选左后");
         assert Main.useNight(0,0x23) && !Main.useNight(0,0x13);
         assert Main.useNight(2,0x13) && !Main.useNight(1,0x23);
-        tap("设置");assert all().contains("设备检测")&&all().contains("更多设置")&&!all().contains("备份与更新");
+        tap("设置");tap("设备与权限");assert all().contains("设备检测")&&all().contains("屏幕适配诊断");
+        tap("方案与维护");assert all().contains("备份与更新");tap("显示与主题");
+        tap("HUD 夜间柔光，已关闭");assert Hardware.prefs(a).getBoolean("hud_dim",false);
+        tap("HUD 夜间柔光，已开启");assert !Hardware.prefs(a).getBoolean("hud_dim",false);
         tap("夜间");assert a.page.bgColor==Panel.BG;
         tap("日间");assert a.page.bgColor!=Panel.BG;
         tap("跟随系统");tap("影像");assert a.section==1;
         a.onConfigurationChanged(new android.content.res.Configuration());
         assert a.section==1;
-        int before=DisplayManager.reads;tap("HUD");assert DisplayManager.reads>before;tap("设置");DisplayManager.reads=before;tap("高级面板");
+        int before=DisplayManager.reads;tap("HUD");assert DisplayManager.reads>before;tap("设置");tap("影像与校准");DisplayManager.reads=before;tap("高级面板");
         tap("‹");assert !a.advanced;tap("高级面板");
     }
     static void redraw(){a.ui.removeCallbacks(a.loop);a.loop.run();}
@@ -47,6 +50,9 @@ public class Flow {
     }
     static void tap(String key){
         redraw();
+        for(View v:a.page.children)if(v instanceof TextView t&&t.click!=null&&t.enabled&&t.visibility==0&&t.text.trim().equals(key)){
+            t.click.onClick(t);redraw();return;
+        }
         for(View v:a.page.children){
             if(key.equals(v.description)&&v.click!=null){v.performClick();redraw();return;}
             if(v instanceof TextView t&&t.click!=null&&t.enabled&&t.visibility==0&&t.text.trim().startsWith(key)){
@@ -67,8 +73,8 @@ public class Flow {
             FrameLayout v=a.page;v.vw=d[0];v.vh=d[1];v.barTop=d[2];v.barBottom=d[3];v.originY=d[4];
             a.resize();
             assert a.safeTop==d[2]-d[4]&&a.usableH==d[1]-d[2]-d[3]+d[4];
-            for(int i=0;i<4;i++){
-                a.section=i;a.redraw();pages++;
+            for(int i=0;i<7;i++){
+                a.category=Math.max(0,i-3);a.section=Math.min(i,3);a.redraw();pages++;
                 java.util.List<FrameLayout.LayoutParams> buttons=new java.util.ArrayList<>();
                 for(View child:v.children){
                     FrameLayout.LayoutParams lp=(FrameLayout.LayoutParams)child.layout;
@@ -82,7 +88,7 @@ public class Flow {
                 }
             }
         }
-        a.section=0;a.page.vw=1640;a.page.vh=900;a.page.barTop=a.page.barBottom=0;a.resize();
+        a.category=0;a.section=0;a.page.vw=1640;a.page.vh=900;a.page.barTop=a.page.barBottom=0;a.resize();
         Box b=new Box(2560,1440,100,120,250);b.place(0,3000);
         assert b.x>=100&&b.y>=120&&b.y+b.height<=1190;
         System.out.println("PASS "+pages+" dashboard layouts: bounds, text buttons, insets, overlay");
@@ -519,7 +525,7 @@ public class Flow {
         tap("‹");tap("首页");tap("驻车复核");assert running!=null && running.reviewSeconds()==60;
         Handler.advance(59000);assert running!=null;Handler.advance(1600);off();
         pref.edit().remove("checked_build").apply();
-        tap("设置");tap("高级面板");tap("测试画面：关");assert running.extendTest() && !running.extendTest();
+        tap("设置");tap("影像与校准");tap("高级面板");tap("测试画面：关");assert running.extendTest() && !running.extendTest();
         assert running.remainingTestSeconds()==120 && running.compareDefault();
         assert java.util.Arrays.equals(Video.lastCenterL,VIEW_DEFAULT);Handler.advance(3200);
         assert java.util.Arrays.equals(Video.lastCenterL,Hardware.centerEffective(a,false));
