@@ -66,7 +66,7 @@ public class Flow {
     static void off(){quiet();assert running==null;}
     static void light(int code,long ms){Car.code=code;Handler.advance(ms);}
     static void screenChecks(){
-        int pages=0;
+        int beforeHudReads=DisplayManager.reads;boolean prior=a.advanced;a.advanced=false;int pages=0;
         for(int[] d:new int[][]{{2560,1440,64,144,0},{2560,1232,64,0,64},{2560,1080,0,0,0},
                 {1920,1080,0,0,0},{1640,900,0,0,0},{1280,1100,0,0,0},{1080,1200,0,0,0},
                 {900,1280,48,90,0},{800,800,0,0,0},{1024,600,0,0,0},{720,1280,24,80,0}}){
@@ -81,6 +81,7 @@ public class Flow {
                     int x=lp.leftMargin,y=lp.topMargin,r=x+lp.width,b=y+lp.height;
                     assert x>=0&&r<=v.vw&&y>=a.safeTop&&b<=a.safeTop+a.usableH : v.vw+"x"+v.vh+" "+i+" "+x+","+y+" "+r+","+b;
                     if(child instanceof TextView t&&t.click!=null){
+                        if(i>=3)assert t.foreground instanceof android.graphics.drawable.StateListDrawable;
                         for(FrameLayout.LayoutParams q:buttons)
                             assert r<=q.leftMargin||x>=q.leftMargin+q.width||b<=q.topMargin||y>=q.topMargin+q.height : "overlap "+t.text+" "+v.vw;
                         buttons.add(lp);
@@ -88,9 +89,11 @@ public class Flow {
                 }
             }
         }
-        a.category=0;a.section=0;a.page.vw=1640;a.page.vh=900;a.page.barTop=a.page.barBottom=0;a.resize();
+        a.advanced=prior;a.category=0;a.section=0;a.page.vw=1640;a.page.vh=900;a.page.barTop=a.page.barBottom=0;a.resize();
         Box b=new Box(2560,1440,100,120,250);b.place(0,3000);
         assert b.x>=100&&b.y>=120&&b.y+b.height<=1190;
+        assert DisplayManager.reads>beforeHudReads; // HUD preview queries attached displays.
+        DisplayManager.reads=beforeHudReads;
         System.out.println("PASS "+pages+" dashboard layouts: bounds, text buttons, insets, overlay");
     }
     public static void main(String[] args){

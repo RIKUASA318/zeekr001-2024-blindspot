@@ -143,6 +143,7 @@ stub("android.graphics.Color","public static int TRANSPARENT=0,WHITE=-1,BLACK=0x
 stub("android.graphics.Typeface","public static Typeface DEFAULT_BOLD;")
 stub("android.graphics.PixelFormat","public static int TRANSLUCENT=-3;")
 stub("android.graphics.drawable.ColorDrawable","public ColorDrawable(int color){}")
+stub("android.graphics.drawable.StateListDrawable","public void addState(int[] states,Object d){}")
 stub("android.graphics.drawable.GradientDrawable","public void setColor(int i){}public void setCornerRadius(float f){}public void setStroke(int i,int c){}")
 stub("android.graphics.drawable.RippleDrawable","public RippleDrawable(Object a,Object b,Object c){}")
 stub("android.util.TypedValue","public static int COMPLEX_UNIT_PX=1;")
@@ -159,7 +160,7 @@ stub("android.view.View",'''public static int VISIBLE=0,INVISIBLE=4,GONE=8;publi
  public int visibility=0,bgColor=-1;public boolean enabled=true,clipOutline;public float alpha=1f;public Object layout,tag;android.content.Context c;
  public View(android.content.Context q){c=q;}public android.content.Context getContext(){return c;}
  public Object getTag(){return tag;} public void setTag(Object o){tag=o;}
- public void setBackground(Object g){}public void setBackgroundColor(int col){bgColor=col;}public void setFocusable(boolean b){}
+ public Object foreground;public void setForeground(Object d){foreground=d;}public void setBackground(Object g){}public void setBackgroundColor(int col){bgColor=col;}public void setFocusable(boolean b){}
  public void setOutlineProvider(Object p){}public void setClipToOutline(boolean b){clipOutline=b;}public void invalidateOutline(){}
  public void setVisibility(int n){visibility=n;}public void setEnabled(boolean b){enabled=b;} public void setAlpha(float a){alpha=a;}
  public int vw=1640,vh=900,originY,barTop,barBottom;
@@ -290,7 +291,7 @@ stub("android.app.Notification",'''public static class Builder{public Builder(Ob
  public Builder setOnlyAlertOnce(boolean b){return this;}public Builder setOngoing(boolean b){return this;}public Builder addAction(Action a){return this;}
  public Notification build(){return new Notification();}}
  public static class Action{public static class Builder{public Builder(int i,String s,PendingIntent p){}public Action build(){return new Action();}}}''')
-stub("android.R","public static class style{public static int Theme_Material_Dialog_Alert=1,Theme_Material_Light_Dialog_Alert=2;}public static class drawable{public static int ic_media_pause=1;}")
+stub("android.R","public static class attr{public static int state_enabled=1,state_pressed=2,state_focused=3;}public static class style{public static int Theme_Material_Dialog_Alert=1,Theme_Material_Light_Dialog_Alert=2;}public static class drawable{public static int ic_media_pause=1;}")
 stub(app+"RearLauncher","public static void open(){RearActivity r=new RearActivity();r.onCreate(null);r.layoutStage(2560,1264);}")
 stub(app+"Guide","public int side,radius,fitMode;public float[] crop={0,0,1,1},strip={0,0,1,1};public Guide(android.content.Context c,int n){super(c);side=n;}public void setView(float[] c,int r){crop=c.clone();radius=r;}public void setView(float[] c,int r,float[] s,int f){crop=c.clone();strip=s==null?new float[]{0,0,1,1}:s.clone();fitMode=f;radius=r;}public void invalidate(){}"," extends android.view.View")
 stub(app+"Video",'''public static boolean fail,lastTesla;public static int current,lastFit,lastSide;public static int[] lastCenterL,lastCenterR,lastHudL,lastHudR;public int radius;public boolean teslaMode,forceRearTile8;public float[] crop={0,0,1,1};

@@ -110,6 +110,14 @@ abstract class Panel extends Activity {
     }
     TextView button(int x,int y,int w,int h,String s,int n,Runnable action){
         TextView t=label(x,y,w,h,s,n,WHITE,true);t.setGravity(Gravity.CENTER);t.setOnClickListener(v->action.run());
+        // Native view states follow touch cancellation and D-pad focus independently.
+        StateListDrawable feedback=new StateListDrawable();
+        feedback.addState(new int[]{android.R.attr.state_enabled,android.R.attr.state_pressed},
+            shape(0x38509692,18,0));
+        feedback.addState(new int[]{android.R.attr.state_enabled,android.R.attr.state_focused},
+            shape(0x18509692,18,0xff51ada6));
+        feedback.addState(new int[0],new ColorDrawable(0));
+        t.setForeground(feedback);
         t.setFocusable(true);tone(t,0);return t;
     }
     void tone(TextView t,int i){
