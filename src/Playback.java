@@ -10,6 +10,8 @@ final class Playback {
     interface Host {
         FrameLayout mount(int side);
         void labelSide(int side);
+        void maskHud(boolean hidden);
+        void warnRepeated(boolean warning);
         void unmount();
         void ended(String message);
         default float[] crop(){return new float[]{0f,0f,1f,1f};}
@@ -69,7 +71,7 @@ final class Playback {
         }
     }
     boolean repeated(){return video!=null&&video.repeated();}
-    String metrics(){return video==null?"未取流":video.metrics();}
+    String metrics(){return video==null?"未取流":timing+video.metrics();}
     boolean hasImage(){return video!=null&&video.ready()&&video.error(SystemClock.elapsedRealtime()).isEmpty();}
     String signal(){return testOverride?("测试画面 · "+Policy.SIDE[testSide]):lamp==null?"":lamp.logic.state(SystemClock.elapsedRealtime());}
     private final java.util.concurrent.atomic.AtomicBoolean queued=new java.util.concurrent.atomic.AtomicBoolean();
@@ -83,7 +85,10 @@ final class Playback {
         main.removeCallbacks(tick);
         tick.run();
     }
-    private long nextSummary;
+    private long nextSummary,edgeAt=-1;
+    private boolean masked,repeatWarning;
+    private String timing="";
+    private String cameraInfo(){return timing+video.summary();}
     private final Runnable tick=new Runnable(){
         public void run(){
             if(closed)return;
@@ -125,11 +130,22 @@ final class Playback {
                         String err=video.error(SystemClock.elapsedRealtime());
                         if(!err.isEmpty()){fail("C4",err);return;}
                         if(!first&&video.ready()){
-                            first=true;trace.put("camera",video.summary());trace.progress("已绘制首帧 · "+Policy.SIDE[side]);
+                            first=true;
+                            long submitted=video.firstFrameTime();
+                            if(edgeAt>=0&&submitted>=edgeAt)
+                                timing="灯态采样至首帧 "+(submitted-edgeAt)+" ms · ";
+                            trace.put("camera",cameraInfo());trace.progress("已绘制首帧 · "+Policy.SIDE[side]);
+                        }
+                        if(masked&&video.ready()){
+                            masked=false;video.setAlpha(1f);host.maskHud(false);
+                        }
+                        boolean warning=video.repeated()&&!masked;
+                        if(repeatWarning!=warning){
+                            repeatWarning=warning;host.warnRepeated(warning);
                         }
                         if(now>=nextSummary){
                             state="8 号 · "+Policy.SIDE[side]+"    "+video.summary();
-                            nextSummary=now+250;
+                            nextSummary=now+500;
                         }
                     }else if(chart!=null)state="测试图 · "+Policy.SIDE[side];
                 }
@@ -140,6 +156,8 @@ final class Playback {
     };
     private void display(int value){
         if(real&&(auto?(lamp==null||!lamp.safe(testOverride)):requirePark()))return;
+        edgeAt=auto&&!testOverride&&lamp!=null?lamp.logic.edge(value):-1;
+        timing="";masked=repeatWarning=false;
         nextSummary=0;side=value;int id=++token;first=false;opened=SystemClock.elapsedRealtime();
         try{
             trace.lamp(lamp);
@@ -156,6 +174,11 @@ final class Playback {
                 video=new Video(box.getContext(),cm,side,profile(),reason->main.post(()->{
                     if(!closed&&id==token)fail("C3",reason);
                 }));
+                video.afterSelection=()->{
+                    if(!closed&&id==token&&masked&&video!=null&&video.ready()){
+                        masked=false;video.setAlpha(1f);host.maskHud(false);
+                    }
+                };
                 video.onAspect=host::onSourceAspect;
                 video.configureViews(Hardware.centerEffective(app,false),Hardware.centerEffective(app,true),
                     Hardware.hudEffective(app,false),Hardware.hudEffective(app,true),Hardware.hudBox(app)[5]);
@@ -211,6 +234,11 @@ final class Playback {
     }
     void select(int next){
         if(closed||next<0||next>2)return;
+        if(video!=null&&side!=next){
+            masked=true;video.setAlpha(0f);host.maskHud(true);
+            repeatWarning=false;host.warnRepeated(false);
+            edgeAt=-1;
+        }
         nextSummary=0;side=next;
         if(box!=null)host.labelSide(side);
         if(video!=null){video.selectView(next,host.crop());}
@@ -227,7 +255,7 @@ final class Playback {
     }
     void capture(){
         windowInfo();trace.lamp(lamp);
-        if(video!=null)trace.put("camera",video.summary()+(video.ready()?"":" · 尚无首帧"));
+        if(video!=null)trace.put("camera",cameraInfo()+(video.ready()?"":" · 尚无首帧"));
     }
     private void hide(){
         token++;

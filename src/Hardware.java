@@ -224,7 +224,7 @@ final class Hardware {
             if(m.getBounds().width()==p.x)side=Math.max(bars.left,bars.right);
             if(m.getBounds().height()==p.y){top=bars.top;bottom=bars.bottom;}
         }catch(RuntimeException ignored){ /* OEMs may not supply overlay metrics. */ }
-        Policy.Box b=new Policy.Box(p.x,p.y,side,top,bottom);SharedPreferences a=prefs(c);
+        Policy.Box b=new Policy.Box(p.x,p.y,Math.max(side,reserve(c,2,p.y)),top,bottom,reserve(c,0,p.y),reserve(c,1,p.y));SharedPreferences a=prefs(c);
         float wF=a.getFloat("ud_size",-1f);
         if(!a.getBoolean("ud_saved",false)||wF<=0f){b.locked=keepLock;return b;}
         b.restoreState(wF,a.getFloat("ud_hsize",-1f),a.getFloat("ud_x",b.left()),a.getFloat("ud_y",b.up()),
@@ -271,6 +271,15 @@ final class Hardware {
         }catch(RuntimeException ex){return explain(ex);}
     }
     // The decor may already exclude bars. Intersect in screen coordinates only once.
+    // Store a normalized offset so calibration survives display density changes.
+    static final String[] EDGE={"safe_top","safe_bottom","safe_side"};
+    static int offset(Context c,int index){
+        return Policy.clamp(prefs(c).getInt(EDGE[index],0),index==2?0:-64,128);
+    }
+    static int reserve(Context c,int index,int height){
+        int base=index==0?Policy.centerTop(height):index==1?Policy.centerBottom(height):0;
+        return base+Math.round(offset(c,index)*height/1600f);
+    }
     static android.graphics.Rect visibleContent(View view,int w,int h){
         android.graphics.Rect r=new android.graphics.Rect();
         int[] origin=new int[2];
@@ -285,9 +294,13 @@ final class Hardware {
             if(display!=null&&display.getDisplayId()==0){
                 Point size=new Point();display.getRealSize(size);
                 if(size.x>=1920&&size.y>=1080&&size.x>size.y){
-                    int top=Math.max(r.top,Policy.centerTop(size.y)-origin[1]);
-                    int end=Math.min(r.bottom,size.y-Policy.centerBottom(size.y)-origin[1]);
-                    if(end>top)r.set(r.left,top,r.right,end);
+                    Context c=view.getContext();
+                    int margin=reserve(c,2,size.y);
+                    int left=Math.max(r.left,margin-origin[0]);
+                    int right=Math.min(r.right,size.x-margin-origin[0]);
+                    int top=Math.max(r.top,reserve(c,0,size.y)-origin[1]);
+                    int end=Math.min(r.bottom,size.y-reserve(c,1,size.y)-origin[1]);
+                    if(end>top&&right>left)r.set(left,top,right,end);
                 }
             }
         }catch(RuntimeException ignored){ /* A detached view may lose its display. */ }
@@ -304,7 +317,7 @@ final class Hardware {
             if(m.getBounds().width()==p.x)side=Math.max(bars.left,bars.right);
             if(m.getBounds().height()==p.y){top=bars.top;bottom=bars.bottom;}
         }catch(RuntimeException ignored){ /* OEMs may not supply overlay metrics. */ }
-        Policy.Box b=new Policy.Box(p.x,p.y,side,top,bottom);SharedPreferences a=prefs(c);
+        Policy.Box b=new Policy.Box(p.x,p.y,Math.max(side,reserve(c,2,p.y)),top,bottom,reserve(c,0,p.y),reserve(c,1,p.y));SharedPreferences a=prefs(c);
         float wF=a.getFloat("size",-1f);
         if(wF<=0f){b.locked=a.getBoolean("lock",true);return b;}
         b.restoreState(wF,a.getFloat("hsize",-1f),a.getFloat("x",b.left()),a.getFloat("y",b.up()),

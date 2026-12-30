@@ -162,7 +162,7 @@ stub("android.view.View",'''public static int VISIBLE=0,INVISIBLE=4,GONE=8;publi
  public Object getTag(){return tag;} public void setTag(Object o){tag=o;}
  public Object foreground;public void setForeground(Object d){foreground=d;}public void setBackground(Object g){}public void setBackgroundColor(int col){bgColor=col;}public void setFocusable(boolean b){}
  public void setOutlineProvider(Object p){}public void setClipToOutline(boolean b){clipOutline=b;}public void invalidateOutline(){}
- public void setVisibility(int n){visibility=n;}public void setEnabled(boolean b){enabled=b;} public void setAlpha(float a){alpha=a;}
+ public int getVisibility(){return visibility;}public void setVisibility(int n){visibility=n;}public void setEnabled(boolean b){enabled=b;} public void setAlpha(float a){alpha=a;}
  public boolean centerScreen;public android.view.Display getDisplay(){return !centerScreen?null:new android.view.Display(0){public void getRealSize(android.graphics.Point p){p.x=2560;p.y=1600;}};} public int vw=1640,vh=900,originY,barTop,barBottom;
  public int getWidth(){return vw;}public int getHeight(){return vh;}
  public void getWindowVisibleDisplayFrame(android.graphics.Rect r){if(barTop+barBottom>0)r.set(0,barTop,vw,vh+originY-barBottom);}
@@ -296,14 +296,14 @@ stub(app+"RearLauncher","public static void open(){RearActivity r=new RearActivi
 stub(app+"Guide","public int side,radius,fitMode;public float[] crop={0,0,1,1},strip={0,0,1,1};public Guide(android.content.Context c,int n){super(c);side=n;}public void setView(float[] c,int r){crop=c.clone();radius=r;}public void setView(float[] c,int r,float[] s,int f){crop=c.clone();strip=s==null?new float[]{0,0,1,1}:s.clone();fitMode=f;radius=r;}public void invalidate(){}"," extends android.view.View")
 stub(app+"Video",'''public static boolean fail,lastTesla;public static int current,lastFit,lastSide;public static int[] lastCenterL,lastCenterR,lastHudL,lastHudR;public int radius;public boolean teslaMode,forceRearTile8;public float[] crop={0,0,1,1};
  public java.util.function.Consumer<Float> onAspect;public java.util.function.Consumer<String> onRearSource;
- public Video(android.content.Context c,Object service,int side,int[] profile,java.util.function.Consumer<String> error){super(c);current++;lastSide=side;}
+ public Runnable afterSelection; public static boolean delayed,repeating;public static Video latest;public Video(android.content.Context c,Object service,int side,int[] profile,java.util.function.Consumer<String> error){super(c);latest=this;current++;lastSide=side;}
  public void stop(){current--;}public void configure(int[] p){}
  public void setTeslaMode(boolean on){teslaMode=on;lastTesla=on;}
  public int ratio,focus,zoom;public void rearZoom(int n){zoom=n;}public void layoutRear(int r,int f){ratio=r;focus=f;}
  public boolean toggleRearChannel(){forceRearTile8=!forceRearTile8;return forceRearTile8;}
  public void configureViews(int[] cL,int[] cR,int[] hL,int[] hR,int fit){lastCenterL=cL.clone();lastCenterR=cR.clone();lastHudL=hL.clone();lastHudR=hR.clone();lastFit=fit;}
- public void setView(float[] c,int r){crop=c.clone();radius=r;}public void setHudSurface(android.graphics.SurfaceTexture st,int w,int h){}public boolean ready(){return !fail;}public void selectView(int s,float[] c){lastSide=s;crop=c.clone();}
- public String error(long t){return fail?"8 号未收到首帧":"";}public boolean repeated(){return false;}public String metrics(){return summary();}public String summary(){return fail?"取流中":"首帧 88 ms";}
+ public void setView(float[] c,int r){crop=c.clone();radius=r;}public void setHudSurface(android.graphics.SurfaceTexture st,int w,int h){}public long firstFrameTime(){return android.os.SystemClock.elapsedRealtime();}public boolean ready(){return !fail&&!delayed;}public void selectView(int s,float[] c){lastSide=s;crop=c.clone();}
+ public String error(long t){return fail?"8 号未收到首帧":"";}public boolean repeated(){return repeating;}public String metrics(){return summary();}public String summary(){return fail?"取流中":"首帧 88 ms";}
 '''," extends android.view.View")
 stub(app+"Studio","")
 files=[str(f) for f in Path("src").glob("*.java") if f.stem not in ["Capture","Video","Guide","Studio","Boot"]]

@@ -347,7 +347,7 @@ public final class DisplayService extends Service implements Playback.Host {
             fabCircle.setTextColor(night?Color.WHITE:0xff16263a);
             g.setColor(night?(fab.locked?0xd9121a23:0xe6291b14):(fab.locked?0xf2f2f6fb:0xf2ffecd5));
             g.setCornerRadius(d*.5f);
-            g.setStroke(Math.max(2,d/24),night?(fab.locked?0xcc6ce3c9:0xffffa066):(fab.locked?0xff006556:0xff994300));
+            g.setStroke(Math.max(2,d/24),night?(fab.locked?0xcc6ce3c9:0xffffa066):(fab.locked?0xffad430e:0xff994300));
             fabCircle.setBackground(g);
         }
         if(fabHandle!=null){
@@ -627,6 +627,14 @@ public final class DisplayService extends Service implements Playback.Host {
         t.setTextColor(Color.WHITE);t.setIncludeFontPadding(false);
         host.addView(t,new FrameLayout.LayoutParams(-2,-2,gravity));return t;
     }
+    private boolean repeatedWarning;
+    public void maskHud(boolean hidden){
+        if(hudTexture!=null)hudTexture.setAlpha(hidden?0f:1f);
+    }
+    public void warnRepeated(boolean warning){
+        repeatedWarning=warning;
+        if(root!=null)style();
+    }
     public void labelSide(int n){
         int previous=side;side=n;
         boolean resized=target==FLOAT&&box!=null&&box.updateSource(-1f,n);
@@ -671,23 +679,23 @@ public final class DisplayService extends Service implements Playback.Host {
         }
         boolean testing=isTestShowing();
         boolean day=target==FLOAT&&!Panel.night(this);
-        int tint=testing?0xffffae54:0xff71cbff;
+        int tint=testing?0xffffae54:0xffffad72;
         for(TextView t:new TextView[]{tagL,tagR,hudTagL,hudTagR})if(t!=null){
             boolean left=t==tagL||t==hudTagL;
             boolean mini=Preferences.value(this,"style",2)==1&&(t==tagL||t==tagR);
-            t.setText(mini&&!testing?(left?"◀":"▶"):testing?(left?"测试左":"测试右"):(left?"◀ 左后":"右后 ▶"));
+            t.setText(repeatedWarning&&!testing?(left?"左·核对":"右·核对"):mini&&!testing?(left?"◀":"▶"):testing?(left?"测试左":"测试右"):(left?"◀ 左后":"右后 ▶"));
             t.setTextColor(testing?tint:Color.WHITE);
         }
         int m=Math.max(unit/6,r/3);
         for(TextView t:new TextView[]{tagL,tagR,lock,corner,close})if(t!=null){
             FrameLayout.LayoutParams p=(FrameLayout.LayoutParams)t.getLayoutParams();
-            p.height=unit;p.width=(t==tagL||t==tagR)?Math.round(unit*(!testing&&Preferences.value(this,"style",2)==1?1.2f:2.85f)):t==lock?2*unit:unit;
+            p.height=unit;p.width=(t==tagL||t==tagR)?Math.round(unit*(!testing&&!repeatedWarning&&Preferences.value(this,"style",2)==1?1.2f:2.85f)):t==lock?2*unit:unit;
             p.setMargins(m,m,m,m);t.setLayoutParams(p);
             t.setTextSize(TypedValue.COMPLEX_UNIT_PX,unit*(t==close?.68f:.40f));
             GradientDrawable g=new GradientDrawable();g.setColor(day?0xf5f2f5f5:0xe5182126);g.setCornerRadius(unit*((t==tagL||t==tagR)?.5f:.34f));
             t.setTextColor(day?(testing&&(t==tagL||t==tagR)?0xff994300:0xff16263a):(testing&&(t==tagL||t==tagR)?tint:Color.WHITE));
-            if(t==lock||t==corner)g.setStroke(Math.max(1,unit/20),day?0xff006556:0x996ce3c9);
-            else if(t==tagL||t==tagR)g.setStroke(Math.max(2,unit/18),day?(testing?0xff994300:0xff265e65):testing?tint:0xff98ded6);
+            if(t==lock||t==corner)g.setStroke(Math.max(1,unit/20),day?0xffad430e:0x99ffab70);
+            else if(t==tagL||t==tagR)g.setStroke(Math.max(2,unit/18),day?(testing?0xff994300:0xffad430e):testing?tint:0xffffae73);
             t.setBackground(g);
         }
         styleHud();
@@ -695,7 +703,7 @@ public final class DisplayService extends Service implements Playback.Host {
     private void styleHud(){
         int[] hb=Hardware.hudFor(this,side);
         boolean test=isTestShowing();
-        boolean plain=!test&&Hardware.prefs(this).getBoolean("hud_plain",false);
+        boolean plain=!test&&!repeatedWarning&&Hardware.prefs(this).getBoolean("hud_plain",false);
         if(hudBox!=null)hudBox.setAlpha(!test&&Panel.night(this)&&Hardware.prefs(this).getBoolean("hud_dim",false)?.72f:1f);
         if(hudTagL!=null)hudTagL.setVisibility(!plain&&side!=2?View.VISIBLE:View.GONE);
         if(hudTagR!=null)hudTagR.setVisibility(!plain&&side!=1?View.VISIBLE:View.GONE);
@@ -706,7 +714,7 @@ public final class DisplayService extends Service implements Playback.Host {
             p.height=hu;p.width=Math.round(hu*2.75f);p.setMargins(hm,hm,hm,hm);t.setLayoutParams(p);
             t.setTextSize(TypedValue.COMPLEX_UNIT_PX,hu*.46f);
             GradientDrawable g=new GradientDrawable();g.setColor(0xd9121a23);g.setCornerRadius(hu*.34f);
-            g.setStroke(Math.max(1,Math.round(hu/16f)),0xcc4ade80);t.setBackground(g);
+            g.setStroke(Math.max(1,Math.round(hu/16f)),0xccffab70);t.setBackground(g);
         }
     }
     final class GestureDrag implements View.OnTouchListener{
@@ -876,6 +884,7 @@ public final class DisplayService extends Service implements Playback.Host {
         }
     }
     public void unmount(){
+        repeatedWarning=false;
         if(gestures!=null)ui.removeCallbacks(gestures.longPress);
         closeHud();
         if(target==FLOAT&&box!=null)Hardware.save(this,box);

@@ -17,6 +17,7 @@ public class Flow {
         assert !all().contains("日间")&&!all().contains("跟随系统")&&!all().contains("夜间");
         tap("左后影像");assert a.section==1&&a.testSide==1&&Video.current==0;tap("首页");
         tap("右后影像");assert a.section==1&&a.testSide==2&&Video.current==0;tap("首页");
+        assert !all().contains("转向演示");
         assert Main.inFan(125,221,false)&&Main.inFan(125,221,true)&&!Main.inFan(1,1,false)&&!Main.inFan(249,319,true);
         TurnLogic check=new TurnLogic();
         for(int n=0;n<4;n++)check.sample(n%2,n/2,n*100,"");
@@ -25,15 +26,15 @@ public class Flow {
         assert check.reviewReady(2000,true)&&!check.reviewReady(2000,false)&&!check.reviewReady(2600,true);
         check.sample(-1,-1,2050,"挡位无效");check.sample(0,0,2100,"");
         assert !check.reviewReady(2100,true);
-        tap("转向演示");tap("紧急停止");assert !all().contains("转向演示 ·");
+        tap("影像");tap("转向演示");tap("紧急停止");assert !all().contains("转向演示 ·");
         assert a.carView==0;tap("左后区域");assert a.section==1&&a.testSide==1;tap("首页");
-        tap("转向演示");assert all().contains("转向演示 · 左后");Handler.advance(2600);assert all().contains("转向演示 · 右后");
+        tap("影像");tap("转向演示");assert all().contains("转向演示 · 左后");Handler.advance(2600);assert all().contains("转向演示 · 右后");
         tap("右后区域");assert a.section==1 && a.testSide==2;tap("首页");
         tap("影像");assert all().contains("悬浮窗设置");tap("选右后");assert a.testSide==2;tap("选左后");
         assert Main.useNight(0,0x23) && !Main.useNight(0,0x13);
         assert Main.useNight(2,0x13) && !Main.useNight(1,0x23);
         tap("设置");tap("设备与权限");assert all().contains("设备检测")&&all().contains("屏幕适配诊断");
-        tap("方案与维护");assert all().contains("备份与更新");tap("显示与主题");
+        tap("方案与维护");tap("屏幕边距");tap("顶部增加");assert Hardware.reserve(a,0,1600)==128;tap("恢复自动");assert Hardware.reserve(a,0,1600)==120;tap("完成");assert all().contains("备份与更新");tap("显示与主题");
         tap("HUD 夜间柔光，已关闭");assert Hardware.prefs(a).getBoolean("hud_dim",false);
         tap("HUD 夜间柔光，已开启");assert !Hardware.prefs(a).getBoolean("hud_dim",false);
         tap("夜间");assert a.page.bgColor==Panel.BG;
@@ -78,7 +79,7 @@ public class Flow {
             a.resize();
             if(v.centerScreen)assert a.safeTop==d[5]&&a.usableH==d[6];
             else assert a.safeTop==d[2]-d[4]&&a.usableH==d[1]-d[2]-d[3]+d[4];
-            for(int i=0;i<7;i++){
+            for(int i=0;i<8;i++){
                 a.category=Math.max(0,i-3);a.section=Math.min(i,3);a.redraw();pages++;
                 java.util.List<FrameLayout.LayoutParams> buttons=new java.util.ArrayList<>();
                 for(View child:v.children){
@@ -95,6 +96,15 @@ public class Flow {
             }
         }
         a.advanced=prior;a.category=0;a.section=0;a.page.vw=1640;a.page.vh=900;a.page.barTop=a.page.barBottom=0;a.resize();
+        a.page.centerScreen=true;
+        Hardware.prefs(a).edit().putInt("safe_top",16).putInt("safe_bottom",-8).putInt("safe_side",24).apply();
+        android.graphics.Rect edges=Hardware.visibleContent(a.page,2560,1600);
+        assert edges.top==136&&edges.bottom==1448&&edges.left==24&&edges.right==2536;
+        a.page.barTop=180;a.page.barBottom=200;a.page.vw=2560;a.page.vh=1600;
+        edges=Hardware.visibleContent(a.page,2560,1600);
+        assert edges.top==180&&edges.bottom==1400;
+        a.page.centerScreen=false;a.page.barTop=a.page.barBottom=0;a.page.vw=1640;a.page.vh=900;
+        Hardware.prefs(a).edit().remove("safe_top").remove("safe_bottom").remove("safe_side").apply();
         Box full=new Box(2560,1600);full.place(0,0);assert full.y>=120;
         full.place(0,3000);assert full.y+full.height<=1440;
         Box b=new Box(2560,1440,100,120,250);b.place(0,3000);
@@ -216,10 +226,14 @@ public class Flow {
             running.stop("benchmark");return;
         }
         light(1,260);assert WindowManager.overlay==1&&Video.current==1&&running.side==1;
+        assert running.engine.metrics().contains("灯态采样至首帧");
         assert (running.lp.flags&WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)==0;
         assert running.lock.visibility==View.GONE&&running.corner.visibility==View.GONE;
         assert running.tagL.visibility==View.VISIBLE&&running.tagR.visibility==View.GONE&&running.tagL.text.equals("◀ 左后");
         assert ((FrameLayout.LayoutParams)running.tagL.layout).gravity==(Gravity.TOP|Gravity.LEFT);
+        Video.repeating=true;Handler.advance(100);
+        assert running.tagL.text.contains("核对");
+        Video.repeating=false;Handler.advance(100);assert running.tagL.text.equals("◀ 左后");
         for(int pass=0;pass<1000;pass++){
             int next=2-pass%2;
             running.engine.select(next);
@@ -290,7 +304,15 @@ public class Flow {
         assert running.side==1&&Video.lastSide==1&&running.tagL.visibility==View.VISIBLE&&running.hudTagL.visibility==View.VISIBLE;
         Handler.advance(25000);
         assert running!=null&&running.isTestShowing()&&WindowManager.overlay==1&&Presentation.count==1;
+        Video.delayed=true;
         tap("右后 ▶");
+        Handler.advance(160);
+        assert Video.latest.alpha==0f&&running.hudTexture.alpha==0f;
+        Video.latest.afterSelection.run();
+        assert Video.latest.alpha==0f;
+        Video.delayed=false;Video.latest.afterSelection.run();
+        assert Video.latest.alpha==1f&&running.hudTexture.alpha==1f;
+        System.out.println("PASS simulated delayed switch masking and fresh-frame recovery on center and HUD");
         assert a.testSide==2&&running.side==2&&Video.lastSide==2&&running.tagR.visibility==View.VISIBLE&&running.hudTagR.visibility==View.VISIBLE;
         tap("◀ 左后");
         assert a.testSide==1&&running.side==1&&Video.lastSide==1;

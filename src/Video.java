@@ -343,6 +343,7 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
             if (!EGL14.eglMakeCurrent(eglDisplay, mainSurface, mainSurface, eglContext)) throw new IllegalStateException("主画面绑定失败");
             Selection frame=selection;
             consumed=frame;
+            if(frameSide!=frame.side){probeAt=0;repeats=0;}
             frameSide=frame.side;
             float[] crop=frame.crop;
             lastDraw = SystemClock.elapsedRealtime();
@@ -405,6 +406,11 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
                 if (first == 0) first = now;
                 if(lastFrame>0)longestGap=Math.max(longestGap,now-lastFrame);
                 lastFrame = now; count++;
+                if(presented!=frame){
+                    presented=frame;
+                    Runnable notify=afterSelection;
+                    if(notify!=null&&frame==selection)main.post(notify);
+                }
             }
         } catch (RuntimeException e) {
             status.accept("GL 预览中断 · " + Hardware.explain(e));
@@ -617,10 +623,15 @@ final class Video extends TextureView implements TextureView.SurfaceTextureListe
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
     }
 
-    boolean ready() { return lastFrame > 0; }
+    // Publish only after a fresh frame for this selection has reached both active outputs.
+    private volatile Selection presented;
+    volatile Runnable afterSelection;
+
+    long firstFrameTime(){return first;}
+    boolean ready() { return presented!=null && presented==selection; }
     String error(long now) {
         long last = lastFrame;
-        if (last == 0 && now - startTime > 8500) return "8 号未收到首帧 · " + summary();
+        if (last == 0 && now - startTime > 4500) return "8 号未收到首帧 · " + summary();
         if (last > 0 && now - last > MAX_FRAME_AGE_MS) return "8 号画面中断 " + (now - last) + " ms";
         return "";
     }

@@ -57,7 +57,7 @@ final class Capture {
                 texture.setDefaultBufferSize(size.getWidth(),size.getHeight());
                 target=new Surface(texture);
                 state="openCamera("+id+")";
-                io.postDelayed(timeout,7000);
+                io.postDelayed(timeout,4000);
                 if(!closed)manager.openCamera(id,new CameraDevice.StateCallback(){
                     public void onOpened(CameraDevice d){
                         if(closed){d.close();return;}

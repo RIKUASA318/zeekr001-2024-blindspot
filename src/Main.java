@@ -44,7 +44,7 @@ public final class Main extends Panel {
             tab=state.getInt("tab",HOME)==REPORT?REPORT:HOME;
             dashTab=state.getInt("dashTab",0);panelSide=state.getInt("panelSide",0);subTab=state.getInt("subTab",0);
             testSide=state.getInt("testSide",1)==2?2:1;
-            previewSide=state.getInt("previewSide",testSide);carView=clamp(state.getInt("carView",0),0,2);section=clamp(state.getInt("section",0),0,3);
+            previewSide=state.getInt("previewSide",testSide);carView=clamp(state.getInt("carView",0),0,2);section=clamp(state.getInt("section",0),0,3);category=clamp(state.getInt("category",0),0,4);
             requestTarget=state.getInt("req",-1);pendingCamera=state.getBoolean("asking");pendingTest=state.getBoolean("askingTest");pendingTesla=state.getBoolean("askingTesla");
         }
         DisplayService f=DisplayService.running;
@@ -75,7 +75,7 @@ public final class Main extends Panel {
         uHOffL=Hardware.userHudOff(this,false);uHOffR=Hardware.userHudOff(this,true);
     }
     @Override protected void onSaveInstanceState(Bundle out){
-        out.putInt("previewSide",previewSide);out.putInt("carView",carView);out.putInt("section",section);
+        out.putInt("previewSide",previewSide);out.putInt("carView",carView);out.putInt("section",section);out.putInt("category",category);
         out.putInt("tab",tab);out.putInt("dashTab",dashTab);out.putInt("panelSide",panelSide);
         out.putInt("subTab",subTab);out.putInt("testSide",testSide);
         out.putInt("req",requestTarget);out.putBoolean("asking",pendingCamera);out.putBoolean("askingTest",pendingTest);out.putBoolean("askingTesla",pendingTesla);
@@ -92,6 +92,7 @@ public final class Main extends Panel {
     boolean changedBuild(){return Hardware.needsReview(this);}
     @Override protected void onResume(){
         super.onResume();live=true;reload();
+        if(scale>0)resize();
         if(firstResume){
             if(!store.getBoolean("intro_v2",false)){
                 dialogBuilder().setTitle("001补盲 "+appVersion()+" · 驻车使用")
@@ -121,7 +122,7 @@ public final class Main extends Panel {
     @Override protected void onDestroy(){
         ui.removeCallbacksAndMessages(null);super.onDestroy();
     }
-    @Override public void onBackPressed(){if(tab!=HOME)back();else if(advanced)navigate(section);else super.onBackPressed();}
+    @Override public void onBackPressed(){if(tab!=HOME)back();else if(!advanced&&section==3&&category==4){category=3;redraw();}else if(advanced)navigate(section);else super.onBackPressed();}
     final Runnable loop=new Runnable(){
         public void run(){
             if(!live)return;
@@ -129,7 +130,8 @@ public final class Main extends Panel {
                 if(++cycle%4==0){overlay=new Hardware.Overlay(Main.this);camera=Hardware.camera(Main.this);}
                 refresh();
             }
-            ui.postDelayed(this,tab!=HOME?600:busy()||demoUntil>SystemClock.elapsedRealtime()?190:380);
+            if(tab==HOME)ui.postDelayed(this,busy()||demoUntil>SystemClock.elapsedRealtime()?190:advanced?380:550);
+            else ui.postDelayed(this,1200);
         }
     };
     private Playback current(){
@@ -161,6 +163,7 @@ public final class Main extends Panel {
 
     private void navigate(int index){
         section=index;demoUntil=0;carView=0;
+        if(index==0)hintUntil=SystemClock.elapsedRealtime()+6500;
         advanced=false;
         redraw();
     }
@@ -176,14 +179,14 @@ public final class Main extends Panel {
     private TextView cameraState,overlayState;
     private void paint(TextView b,boolean selected){
         b.setTextColor(selected?WHITE:ink);
-        b.setBackground(shape(selected?accent:surface,22,0));
+        b.setBackground(shape(selected?accent:surface,16,0));
     }
     private TextView key(int x,int y,int w,String s,Runnable r){
         TextView b=button(x,y,w,84,s,28,r);
         paint(b,false);
         return b;
     }
-    private long demoUntil;
+    private long demoUntil,hintUntil=SystemClock.elapsedRealtime()+10000;
     private final ImageView[] beams=new ImageView[2];
     private final TextView[] directions=new TextView[2];
     int carView;
@@ -214,6 +217,9 @@ public final class Main extends Panel {
     private void showDirection(int side,boolean blink){
         for(int i=0;i<2;i++){
             boolean lit=side==i+1&&blink;
+            if(lit&&beams[i].getVisibility()!=View.VISIBLE){
+                beams[i].setAlpha(.35f);beams[i].animate().alpha(1f).setDuration(110).start();
+            }
             beams[i].setVisibility(lit?View.VISIBLE:View.INVISIBLE);
             directions[i].setTextColor(lit?(carView==0?0xff603404:ink==WHITE?0xffffb761:0xff974500)
                 :ink==WHITE?0xffc0e1ff:0xff1c537e);
@@ -229,7 +235,7 @@ public final class Main extends Panel {
                 ImageView area=new ImageView(this);
                 beams[i]=new ImageView(this);
                 if(carView==0){
-                    area.setImageResource(asset(prefix+(ink==WHITE?"night":"day")));
+                    area.setAlpha(.72f);area.setImageResource(asset(prefix+(ink==WHITE?"night":"day")));
                     beams[i].setImageResource(asset(prefix+"lit"));
                     place(area,x,320,250,320);place(beams[i],x,320,250,320);
                     area.setOnClickListener(v->pickArea(side));
@@ -355,7 +361,7 @@ public final class Main extends Panel {
         if(region==NAV)fy+=14;
         float l=fx*sx,t=fy*sy,width=fw*sx,height=fh*sy;
         if(proportional){
-            float zoom=Math.min(sx,sy);
+            float zoom=Math.min(sx,sy)*(section==0&&carView==0?1.04f:1f);
             l=486*sx+(x-486)*zoom;
             t=(stacked?511:437)*sy+(y-437)*zoom;
             width=w*zoom;height=h*zoom;
@@ -375,6 +381,28 @@ public final class Main extends Panel {
     private static final int SETTINGS_BODY=8;
     private static final String[] GROUPS={"显示与主题","设备与权限","影像与校准","方案与维护"};
     private static final String[] OPTIONS={"hud_dim","hud_plain","fade","sample_frames"};
+    private void adjustEdge(int index,int delta){
+        if(DisplayService.running!=null||waiting()){info="请先停止显示并关闭悬浮圆球";refresh();return;}
+        SharedPreferences.Editor e=store.edit();
+        if(index<0){for(String key:Hardware.EDGE)e.remove(key);}
+        else e.putInt(Hardware.EDGE[index],clamp(Hardware.offset(this,index)+delta,index==2?0:-64,128));
+        e.apply();info="边距已保存，请驻车确认按钮完整可点";
+        int oldW=usableW,oldH=usableH;resize();
+        if(oldW==usableW&&oldH==usableH)redraw();
+    }
+    private void edgePage(int x,int y,int w,int gap){
+        String[] names={"顶部","底部","左右"};
+        label(x+38,y+18,w-76,74,"屏幕边距",36,ink,true);
+        for(int i=0;i<3;i++){
+            int n=i,t=y+101+i*gap;
+            label(x+38,t,w-470,84,names[i]+"   "+Hardware.reserve(this,i,1600)+" px",28,ink,true);
+            key(x+w-388,t,160,"− 8",()->adjustEdge(n,-8)).setContentDescription(names[i]+"减少");
+            key(x+w-198,t,160,"＋ 8",()->adjustEdge(n,8)).setContentDescription(names[i]+"增加");
+        }
+        lines(x+38,y+101+3*gap,w-76,94,"按 1600 px 屏高等比换算，系统栏优先。当前可用 "+usableW+" × "+usableH+" px",24,soft,2);
+        key(x+38,y+101+4*gap,(w-96)/2,"恢复自动",()->adjustEdge(-1,0));
+        key(x+w/2+10,y+101+4*gap,(w-96)/2,"完成",()->{category=3;redraw();});
+    }
     private void settingsPage(int theme,String[] names){
         region=SETTINGS_BODY;
         int x=stacked?78:500,w=stacked?816:1064,y=stacked?338:40;
@@ -384,11 +412,17 @@ public final class Main extends Panel {
             int index=i;
             int left=stacked?78+i%2*416:78,top=stacked?132+i/2*98:153+i*108;
             TextView item=key(left,top,stacked?400:370,GROUPS[i],()->{category=index;redraw();});
-            item.setBackground(shape(category==i?surface:0x00000000,14,0));
-            item.setTextColor(category==i?ink:soft);
+            item.setBackground(shape((category==4?3:category)==i?surface:0x00000000,14,0));
+            ImageView icon=new ImageView(this);
+            icon.setImageResource(asset((ink==WHITE?"setn":"setd")+i));
+            place(icon,left+23,top+25,34,34);
+            item.setTextColor((category==4?3:category)==i?ink:soft);
         }
-        label(stacked?610:84,stacked?38:608,270,74,"v"+appVersion(),24,soft,false);
+        TextView stop=key(stacked?640:78,stacked?32:602,244,"紧急停止",this::emergency);
+        stop.setBackground(shape(ink==WHITE?0xff37252d:0xfffcebee,16,0));
+        stop.setTextColor(ink==WHITE?RED:0xffac2436);
         block(x,y,w,stacked?968:656,base,32,0);
+        if(category==4){edgePage(x,y,w,gap);return;}
         label(x+38,y+18,w-76,74,GROUPS[category],36,ink,true);
         int right=x+w-38;
         if(category==0){
@@ -402,15 +436,15 @@ public final class Main extends Panel {
         String[][] titles={{"HUD 夜间柔光","隐藏 HUD 常规标签","悬浮窗控件淡入","重复画面提醒"},
             {"相机权限","中控悬浮窗","车机兼容性","窗口与系统栏","运行诊断"},
             {"大小、边框与收起时间","HUD 位置与大小","车速与导航区域","影像参数与显示方式"},
-            {"保存或切换三组配置","导入、导出与本地安装包","查看屏幕可用区域","检查设备状态"}};
+            {"保存或切换三组配置","导入、导出与本地安装包","调整上下和左右留白","版本  "+appVersion()}};
         String[][] actions={{},{"","","设备检测","屏幕适配诊断","诊断（停止显示）"},
             {"悬浮窗设置","投影校准","标记 HUD 避让区","高级面板"},
-            {"方案与安全","备份与更新","屏幕适配诊断","设备检测"}};
+            {"方案与安全","备份与更新","屏幕边距","屏幕适配诊断"}};
         Runnable screen=()->dialogBuilder().setTitle("屏幕适配诊断").setMessage(dimensions()+
             "\n基础缩放  "+Math.round(scale*100)+"%\n"+Hardware.screens(this)).setPositiveButton("关闭",null).show();
         Runnable[][] links={{},{this::askCamera,this::overlaySettings,()->studio(1),screen,this::openReport},
             {()->studio(0),()->studio(3),()->studio(5),this::calibration},
-            {()->studio(4),()->studio(2),screen,()->studio(1)}};
+            {()->studio(4),()->studio(2),()->{category=4;redraw();},screen}};
         for(int i=0;i<titles[category].length;i++){
             int row=i+(category==0?1:0),top=y+101+gap*row;
             if(row>0)block(x+38,top-(gap-84)/2,w-76,2,surface,0,0);
@@ -450,10 +484,10 @@ public final class Main extends Panel {
         if(section==3){
             settingsPage(theme,names);
         }else{
-            if(section==0){
+            if(section==1){
                 key(338,14,224,"转向演示",()->{
                     if(busy()){info="请先停止显示，再演示转向";return;}
-                    if(carView!=0){carView=0;redraw();}
+                    navigate(0);
                     demoUntil=SystemClock.elapsedRealtime()+4800;
                     refresh();
                 });
@@ -463,9 +497,9 @@ public final class Main extends Panel {
             emergency.setTextColor(night?RED:0xffac2436);
             region=LEFT;illustration();
             region=RIGHT;
-            block(954,174,610,526,base,24,0);
+            if(section!=0)block(954,174,610,526,base,22,0);
             if(section==0){
-                label(1000,214,520,84,"打灯补盲",52,ink,true);
+                label(1000,206,520,84,"打灯补盲",54,ink,true);
                 mode=lines(1000,304,520,85,"",32,accent,2);
                 label(1000,393,530,52,"左转看左后，右转看右后",28,soft,false);
                 action=key(995,472,528,"",this::toggle);
@@ -488,11 +522,11 @@ public final class Main extends Panel {
         liveNote=label(80,707,1480,65,"",25,soft,false);
         String[] tabs={"首页","影像","HUD","设置"};
         region=NAV;
-        block(78,775,1485,100,base,32,0);
+        block(78,775,1485,2,surface,0,0);
         for(int i=0;i<4;i++){
             int index=i;
             TextView nav=key(86+369*i,783,362,tabs[i],()->navigate(index));
-            nav.setBackground(shape(base,14,0));
+            nav.setBackground(shape(0x00000000,14,0));
             nav.setTextColor(i==section?(night?0xffffa167:accent):soft);
             if(i==section)block(204+369*i,858,126,5,0xffed712b,2,0);
             ImageView symbol=new ImageView(this);
@@ -558,7 +592,7 @@ public final class Main extends Panel {
             text(action,waiting()?"正在启动":title);
             int fill=section==0&&active?0xffb43b40:accent;
             if(!Integer.valueOf(fill).equals(action.getTag())){
-                action.setTag(fill);action.setBackground(shape(fill,22,0));action.setTextColor(WHITE);
+                action.setTag(fill);action.setBackground(shape(fill,16,0));action.setTextColor(WHITE);
             }
             enable(action,!waiting());
             enable(secondary,!waiting());
@@ -579,7 +613,7 @@ public final class Main extends Panel {
             note="系统已变化，自动启动已关闭。请先在首页驻车复核，再到设备检测记录版本。";
         if(section==0&&!active&&failure.isEmpty()&&
             !review&&info.isEmpty())
-            note="点选扇区查看对应侧   ·   轻触车身切换视角";
+            note=SystemClock.elapsedRealtime()<hintUntil?"点选扇区查看对应侧   ·   轻触车身切换视角":"";
         if(svc!=null&&svc.engine!=null&&svc.engine.repeated())note="画面采样持续重复，可能是静止场景。请核对实时性，异常时紧急停止。";
         if(section==3&&category==0&&!active&&!review&&failure.isEmpty()&&info.isEmpty())
             note="重复画面仅在本地比对，不保存图像。静止场景也可能触发提醒。";

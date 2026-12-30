@@ -8,6 +8,8 @@ final class TurnLogic {
     TurnLogic(){this(HOLD);}
     TurnLogic(int ms){hold=Math.min(2000,Math.max(HOLD,ms));}
     private int pending,shown;
+    private long edgeAt=-1;
+    synchronized long edge(int direction){return shown==direction?edgeAt:-1;}
     private long lastOn=-1,stamp=-1,blockUntil=-1;
     private boolean armed;
     private int raw=-1;
@@ -49,7 +51,10 @@ final class TurnLogic {
         if(at<blockUntil){shown=pending=0;why="双闪保护";return;}
         if(!armed){why="请先关灯";return;}
         if(v!=0){
-            if(shown!=v)shown=pending==v?v:0;
+            if(shown!=v){
+                if(pending!=v)edgeAt=at;
+                shown=pending==v?v:0;
+            }
             pending=v;lastOn=at;
         }
         why=shown==0?(v==0?"等待打灯":"确认方向"):Policy.SIDE[shown]+(v==0?" · 间歇保持":" · 亮灯");

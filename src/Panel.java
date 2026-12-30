@@ -61,7 +61,7 @@ abstract class Panel extends Activity {
             " px\n窗口内避让（左 / 上 / 右 / 下）  "+safeLeft+" / "+safeTop+" / "+
             (page.getWidth()-safeLeft-usableW)+" / "+(page.getHeight()-safeTop-usableH)+
             " px\n首页布局  "+(stacked?"上下分区":usableW>2f*usableH?"宽屏双栏":"双栏")+
-            "\n大屏按系统可见区与顶部 7.5%、底部 10% 预留区的交集布局。请驻车核对。";
+            "\n系统可见区优先，边距可在方案与维护中校准。请驻车核对。";
     }
     abstract void redraw();
     @Override protected void onCreate(Bundle state){

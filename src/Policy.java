@@ -216,10 +216,13 @@ final class Policy {
         boolean locked,adaptive=true;
         Box(int w,int h){this(w,h,0,0,0);}
         Box(int w,int h,int insetSide,int insetTop,int insetBottom){
+            this(w,h,insetSide,insetTop,insetBottom,centerTop(h),centerBottom(h));
+        }
+        Box(int w,int h,int insetSide,int insetTop,int insetBottom,int reserveTop,int reserveBottom){
             sw=Math.max(1,w);sh=Math.max(1,h);
             margin=Math.max(Math.round(sw*.012f),clamp(insetSide,0,sw/3));
-            top=Math.max(centerTop(sh),clamp(insetTop,0,sh/3));
-            limit=sh-Math.max(centerBottom(sh),clamp(insetBottom,0,sh/3));
+            top=Math.max(reserveTop,clamp(insetTop,0,sh/3));
+            limit=sh-Math.max(reserveBottom,clamp(insetBottom,0,sh/3));
             availW=Math.max(1,sw-margin*2);availH=Math.max(1,limit-top);
             minW=Math.min(availW,Math.max(160,Math.round(sw*.11f)));
             minH=Math.min(availH,Math.max(110,Math.round(sh*.11f)));
