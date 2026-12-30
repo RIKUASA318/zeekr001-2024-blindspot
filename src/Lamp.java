@@ -11,6 +11,7 @@ final class Lamp implements Runnable {
     final TurnLogic logic;
     private Object car,manager;
     private Method read;
+    volatile String terminal="";
     volatile String stage="启动读取";
     private volatile boolean closed;
     private final boolean onlyGear;
@@ -61,7 +62,7 @@ final class Lamp implements Runnable {
     private void connectGear(){
         retryGearAt=SystemClock.elapsedRealtime()+5000;
         try{
-            Object property=Class.forName("android.car.Car").getMethod("getCarManager",String.class).invoke(car,"property");
+            Object property=Hardware.carApi(app).getMethod("getCarManager",String.class).invoke(car,"property");
             gearRead=property.getClass().getMethod("getIntProperty",int.class,int.class);
             gears=property;
         }catch(Exception ignored){
@@ -71,7 +72,7 @@ final class Lamp implements Runnable {
     }
     private void connect()throws Exception{
         stage="android.car.Car";
-        Class<?> api=Class.forName("android.car.Car");
+        Class<?> api=Hardware.carApi(app);
         stage="Car.createCar";
         car=api.getMethod("createCar",Context.class).invoke(null,app);
         if(car==null)throw new IllegalStateException("车辆服务未连接");
@@ -102,7 +103,7 @@ final class Lamp implements Runnable {
         callback.run();
     }
     public void run(){
-        if(closed)return;
+        if(closed||!terminal.isEmpty())return;
         long delay=80;
         try{
             if(car==null)connect();
@@ -122,7 +123,14 @@ final class Lamp implements Runnable {
         }catch(Exception|LinkageError ex){
             reversing=true;gearState="车辆服务中断，已暂停";
             if(!closed)logic.sample(-1,-1,SystemClock.elapsedRealtime(),stage+" · "+Hardware.explain(ex));
-            disconnect();delay=1400;
+            disconnect();
+            if(ex instanceof ClassNotFoundException||ex instanceof LinkageError||
+                ex instanceof NoSuchMethodException||ex instanceof SecurityException||ex.getCause() instanceof SecurityException){
+                gearState="车辆接口不可用，已暂停";
+                terminal=stage+" · "+Hardware.explain(ex);
+                return;
+            }
+            delay=1400;
         }finally{notifyChange();}
         if(!closed)work.postDelayed(this,delay);
     }

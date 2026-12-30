@@ -186,6 +186,7 @@ public final class Main extends Panel {
         paint(b,false);
         return b;
     }
+    private boolean diagnosticLink;
     private long demoUntil,hintUntil=SystemClock.elapsedRealtime()+10000;
     private final ImageView[] beams=new ImageView[2];
     private final TextView[] directions=new TextView[2];
@@ -500,7 +501,12 @@ public final class Main extends Panel {
             if(section!=0)block(954,174,610,526,base,22,0);
             if(section==0){
                 label(1000,206,520,84,"打灯补盲",54,ink,true);
-                mode=lines(1000,304,520,85,"",32,accent,2);
+                mode=lines(1000,304,520,85,"",30,accent,2);
+                mode.setOnClickListener(v->{
+                    if(!diagnosticLink)return;
+                    if(!busy()&&trace.get("failure").isEmpty()){category=1;navigate(3);}
+                    else openReport();
+                });
                 label(1000,393,530,52,"左转看左后，右转看右后",28,soft,false);
                 action=key(995,472,528,"",this::toggle);
                 secondary=key(995,575,256,"左后影像",()->pickArea(1));
@@ -583,7 +589,15 @@ public final class Main extends Panel {
             if(remaining>0){activeSide=remaining>2400?1:2;detail="转向演示 · "+SIDE[activeSide];}
             boolean blink=(SystemClock.elapsedRealtime()/400)%2==0;
             showDirection(activeSide,blink);
-            boolean warning=!active&&(!camera||target==FLOAT&&!overlay.allowed||!trace.get("failure").isEmpty());
+            Playback session=current();
+            boolean paused=session!=null&&session.lamp!=null&&(!session.lamp.safe(false)||
+                (!test&&session.lamp.logic.decision(SystemClock.elapsedRealtime())<0));
+            String failure=trace.get("failure");
+            boolean warning=paused||(!active&&(!camera||target==FLOAT&&!overlay.allowed||!failure.isEmpty()));
+            diagnosticLink=warning&&remaining<=0&&!waiting();
+            if(diagnosticLink&&paused)detail="已暂停 · 停止并查看诊断";
+            else if(diagnosticLink&&failure.startsWith(CODE[target]+"-L3"))detail="车辆接口不可用 · 查看诊断";
+            mode.setFocusable(diagnosticLink);
             mode.setTextColor(warning||test?(ink==WHITE?0xffffbd77:0xff995000):active?(ink==WHITE?SEA:0xff006556):soft);
             detail="●  "+detail;
         }
@@ -622,6 +636,7 @@ public final class Main extends Panel {
 
     void redraw(){
         if(scale<=0||isDestroyed()||isFinishing())return;
+        barTheme(!night(this));
         light=(advanced||tab==REPORT)&&!useNight(store.getInt("theme_mode",0),getResources().getConfiguration().uiMode);
         page.removeAllViews();page.setBackgroundColor(color(BG));
         summary=null;quick=null;panelInfo=null;hudSwitch=null;hudPick=null;hudLeftBtn=null;fabSwitch=null;teslaBtn=null;
@@ -1304,6 +1319,12 @@ public final class Main extends Panel {
         reload();info="";
         if(changedBuild()&&(advanced||target!=FLOAT)){info="请先在高级面板选中控悬浮，再返回首页驻车复核";studio(1);return;}
         trace.begin(true,true,0);
+        String issue=Hardware.carProblem(this);
+        if(!issue.isEmpty()){
+            trace.put("lamp",Hardware.carReport(this));
+            trace.put("camera","未请求相机 · 车辆接口检查未通过");
+            trace.error("L3",issue);refresh();return;
+        }
         if(!camera){pendingCamera=true;askCamera();return;}
         if(target==FLOAT){
             trace.put("screen","主屏 #0   ·   TYPE_APPLICATION_OVERLAY 2038");
@@ -1401,12 +1422,14 @@ public final class Main extends Panel {
         tone(button(1396,23,198,74,"返回",27,this::back),2);
         boolean f=target==FLOAT,d=target==DASH;
         String fail=trace.get("failure"),last=trace.get("last");
+        String compat=Hardware.carProblem(this);
+        if(fail.isEmpty()&&!compat.isEmpty())fail="当前环境 · "+compat;
         String when=trace.or("when","—");
         String summary=trace.or("latest","还没有开始测试");
         boolean broken=!fail.isEmpty(),unavailable=f&&!overlay.allowed;
         int edge=broken?0xff80413d:0xff335750;
         block(46,117,1548,141,broken?0xff382427:0xff152a2b,22,edge);
-        label(74,124,1350,48,broken?"本次异常     "+when:"最近状态     "+summary,26,broken?RED:SEA,true);
+        label(74,124,1350,48,broken?(trace.get("failure").isEmpty()?"当前兼容性检查":"本次异常     "+when):"最近状态     "+summary,26,broken?RED:SEA,true);
         String issue=broken?fail:!last.isEmpty()?"上次异常   "+when+"    "+last:
             unavailable?"当前悬浮检查未通过。请核对下方系统悬浮、AppOps 和实际显示结果。":
             trace.get("start").isEmpty()?"返回后可开启「测试画面」或「打灯联动」查看效果。":"未记录到异常。请同时核对实际屏幕是否有画面。";
@@ -1425,14 +1448,14 @@ public final class Main extends Panel {
         row(3,"窗口与位置",trace.or("window","尚未建窗")+"   ·   "+hudInfo+"\n"+(d?Hardware.dims(dash):saved.summary()+"   TextureView"),WHITE);
         row(4,"相机授权",(camera?"已授权    /    ":"")+Hardware.cameras(this),camera?WHITE:HOT);
         row(5,"画面与首帧",trace.or("camera","尚未启动"),WHITE);
-        row(6,"打灯与采样",trace.or("lamp","尚未监听")+"\n"+trace.or("history","light_zeekr   ·   0x401B / 0x401C   ·   区 0"),WHITE);
+        row(6,"打灯与采样",(!compat.isEmpty()?Hardware.carReport(this):trace.or("lamp","尚未监听"))+"\n"+trace.or("history","light_zeekr   ·   0x401B / 0x401C   ·   区 0"),WHITE);
         row(7,"车机环境","Android "+Build.VERSION.RELEASE+"     /     API "+Build.VERSION.SDK_INT+"     /     "+Build.MODEL+
           "     /     UID "+android.os.Process.myUid()+"     /     "+getPackageName(),MUTED);
         label(52,813,1240,62,"本页保留最近报错。返回后手动开启测试，切换位置不会自动显示。",25,HOT,true);
         watermark(815);
     }
     private void moreReport(){
-        String s=trace.more()+"\n\n本次权限检查    "+trace.get("flow")+"\n当前悬浮    "+overlay.report()+
+        String s=Hardware.carReport(this)+"\n\n"+trace.more()+"\n\n本次权限检查    "+trace.get("flow")+"\n当前悬浮    "+overlay.report()+
           "\nSYSTEM_ALERT_WINDOW    "+Hardware.permission(this,Hardware.SAW)+
           "\nINTERNAL_SYSTEM_WINDOW（未申请）    "+Hardware.permission(this,Hardware.ISW)+
           "\n相机    "+Hardware.cameras(this)+"\n\n屏幕    "+Hardware.screens(this);

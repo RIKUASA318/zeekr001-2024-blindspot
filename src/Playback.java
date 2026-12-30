@@ -94,6 +94,10 @@ final class Playback {
             if(closed)return;
             try{
                 long now=SystemClock.elapsedRealtime();
+                Lamp reader=auto?lamp:guard;
+                if(reader!=null&&!reader.terminal.isEmpty()){
+                    fail("L3","车辆接口不可用 · "+reader.terminal);return;
+                }
                 if(!auto&&real){
                     if(requirePark()){
                         state="等待 P 挡 · "+guard.status();

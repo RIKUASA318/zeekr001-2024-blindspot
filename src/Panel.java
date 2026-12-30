@@ -63,10 +63,19 @@ abstract class Panel extends Activity {
             " px\n首页布局  "+(stacked?"上下分区":usableW>2f*usableH?"宽屏双栏":"双栏")+
             "\n系统可见区优先，边距可在方案与维护中校准。请驻车核对。";
     }
+    void barTheme(boolean day){
+        int bg=day?0xfff2f5f5:BG;
+        getWindow().setStatusBarColor(bg);
+        getWindow().setNavigationBarColor(bg);
+        View decor=getWindow().getDecorView();
+        int flags=decor.getSystemUiVisibility();
+        int icons=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        decor.setSystemUiVisibility(day?flags|icons:flags&~icons);
+    }
     abstract void redraw();
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
-        getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
+        barTheme(!night(this));
         page=new FrameLayout(this);page.setBackgroundColor(BG);setContentView(page);
         page.addOnLayoutChangeListener((v,l,t,r,b,a,c,d,e)->{
             if(r-l>0&&b-t>0&&(r-l!=d-a||b-t!=e-c||l!=a||t!=c))queueResize();

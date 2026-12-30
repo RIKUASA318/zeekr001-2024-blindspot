@@ -66,7 +66,7 @@ stub("android.content.Intent",'''public Class<?> target;
     public long getLongExtra(String k,long d){return (long)data.getOrDefault(k,d);}
     public boolean getBooleanExtra(String k,boolean d){return (boolean)data.getOrDefault(k,d);}
 ''')
-stub("android.content.pm.PackageManager",'''public static int GET_PERMISSIONS=1,PERMISSION_GRANTED=0;
+stub("android.content.pm.PackageManager",'''public String[] getSystemSharedLibraryNames(){return new String[0];}public static int GET_PERMISSIONS=1,PERMISSION_GRANTED=0;
     public static class PackageInfo{public String versionName="sample";public String[] requestedPermissions={"android.permission.SYSTEM_ALERT_WINDOW","android.permission.INTERNAL_SYSTEM_WINDOW"};}
     public PackageInfo getPackageInfo(String pkg,int f){return new PackageInfo();}
     public PermissionInfo getPermissionInfo(String key,int f){return new PermissionInfo();}''')
@@ -84,7 +84,7 @@ stub("android.content.Context",'''public static boolean camera=true;public stati
     public Context createDisplayContext(android.view.Display d){assert d.getDisplayId()==0||d.getDisplayId()==2;Context c=new Context();c.boundDisplayId=d.getDisplayId();return c;}
     public Context createWindowContext(int type,android.os.Bundle b){if(boundDisplayId==0)assert type==2038;Context c=new Context();c.boundDisplayId=boundDisplayId;return c;}
     public android.content.pm.ApplicationInfo getApplicationInfo(){return new android.content.pm.ApplicationInfo();}
-    public android.content.pm.PackageManager getPackageManager(){return new android.content.pm.PackageManager();}
+    public ClassLoader getClassLoader(){return getClass().getClassLoader();}public android.content.pm.PackageManager getPackageManager(){return new android.content.pm.PackageManager();}
     @SuppressWarnings("unchecked")
     public <T>T getSystemService(Class<T> c){
         if(c==android.view.WindowManager.class)return (T)new android.view.WindowManager(boundDisplayId);
@@ -103,7 +103,7 @@ stub("android.provider.Settings",'''public static boolean allow;
 stub("android.app.AppOpsManager",'''public static int op=1;public static String OPSTR_SYSTEM_ALERT_WINDOW="overlay";
     public int checkOpNoThrow(String name,int uid,String pkg){return op;}''')
 stub("android.hardware.camera2.CameraAccessException","public int getReason(){return 1;}"," extends Exception")
-stub("android.hardware.camera2.CameraManager",'public String[] getCameraIdList(){return new String[]{"1","8"};}')
+stub("android.hardware.camera2.CameraManager",'public static boolean pad; public String[] getCameraIdList(){return pad?new String[]{"0"}:new String[]{"1","8"};}')
 stub("android.car.Car",'''public static int code=0;public static Car createCar(android.content.Context c){return new Car();}
  public static int gear=4; public Car getCarManager(String n){if(n.equals("property"))return this;assert n.equals("light_zeekr");return this;}
  public int getIntProperty(int p,int area){assert area==0;if(p==0x11400400){if(gear<0)throw new IllegalStateException();return gear;}assert p==0x401B||p==0x401C;return p==0x401B?code&1:code>>1;}
@@ -162,7 +162,7 @@ stub("android.view.View",'''public static int VISIBLE=0,INVISIBLE=4,GONE=8;publi
  public Object getTag(){return tag;} public void setTag(Object o){tag=o;}
  public Object foreground;public void setForeground(Object d){foreground=d;}public void setBackground(Object g){}public void setBackgroundColor(int col){bgColor=col;}public void setFocusable(boolean b){}
  public void setOutlineProvider(Object p){}public void setClipToOutline(boolean b){clipOutline=b;}public void invalidateOutline(){}
- public int getVisibility(){return visibility;}public void setVisibility(int n){visibility=n;}public void setEnabled(boolean b){enabled=b;} public void setAlpha(float a){alpha=a;}
+ public static int SYSTEM_UI_FLAG_LIGHT_STATUS_BAR=8192,SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR=16;public int getSystemUiVisibility(){return 0;}public void setSystemUiVisibility(int f){}public int getVisibility(){return visibility;}public void setVisibility(int n){visibility=n;}public void setEnabled(boolean b){enabled=b;} public void setAlpha(float a){alpha=a;}
  public boolean centerScreen;public android.view.Display getDisplay(){return !centerScreen?null:new android.view.Display(0){public void getRealSize(android.graphics.Point p){p.x=2560;p.y=1600;}};} public int vw=1640,vh=900,originY,barTop,barBottom;
  public int getWidth(){return vw;}public int getHeight(){return vh;}
  public void getWindowVisibleDisplayFrame(android.graphics.Rect r){if(barTop+barBottom>0)r.set(0,barTop,vw,vh+originY-barBottom);}
@@ -306,6 +306,21 @@ stub(app+"Video",'''public static boolean fail,lastTesla;public static int curre
  public String error(long t){return fail?"8 号未收到首帧":"";}public boolean repeated(){return repeating;}public String metrics(){return summary();}public String summary(){return fail?"取流中":"首帧 88 ms";}
 '''," extends android.view.View")
 stub(app+"Studio","")
+make(app+"MissingCar",'''public class MissingCar {
+ public static void main(String[] args){
+    android.provider.Settings.allow=true;
+    android.hardware.camera2.CameraManager.pad=true;
+    Main a=new Main();Flow.a=a;a.onCreate(null);a.onResume();a.resize();
+    Flow.tap("开启打灯联动");
+    assert a.trace.get("failure").startsWith("F-L3"):Flow.all();
+    assert DisplayService.running==null&&Video.current==0;
+    Flow.tap("●  车辆接口不可用");
+    assert Flow.all().contains("ClassNotFoundException")&&Flow.all().contains("ID 0"):Flow.all();
+    Lamp l=new Lamp(a);android.os.Handler.advance(5000);
+    assert !l.terminal.isEmpty()&&!l.safe(false); l.close();
+    System.out.println("PASS missing android.car.Car, ID 0 only, F-L3 diagnostic tap, no video and unsafe gear blocked");
+ }
+}''')
 files=[str(f) for f in Path("src").glob("*.java") if f.stem not in ["Capture","Video","Guide","Studio","Boot"]]
 files.extend(str(f) for f in (temp/"fakes").rglob("*.java"))
 subprocess.run(["javac","-encoding","UTF-8","-d",str(temp),*files,"tests/Flow.java"],check=True)
@@ -314,3 +329,11 @@ assert "pos = vec2(1. - cropped.x, cropped.y) * 2. - 1.;" in video_src, "Video V
 assert "setScaleX" not in Path("src/DisplayService.java").read_text(encoding="utf-8"), "Overlay boxes/labels must not be mirrored"
 subprocess.run(["java","-ea","-cp",str(temp),app+"Flow"],check=True)
 
+
+car=temp/"android/car/Car.class"
+hidden=car.with_suffix(".hidden")
+car.rename(hidden)
+try:
+    subprocess.run(["java","-ea","-cp",str(temp),app+"MissingCar"],check=True)
+finally:
+    hidden.rename(car)

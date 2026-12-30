@@ -67,12 +67,34 @@ final class Hardware {
         String code=t instanceof CameraAccessException?" reason="+((CameraAccessException)t).getReason():"";
         return t.getClass().getSimpleName()+code+" "+clean(t.getMessage(),180);
     }
+    static Class<?> carApi(Context c)throws ClassNotFoundException{
+        return Class.forName("android.car.Car",false,c.getClassLoader());
+    }
+    static String carProblem(Context c){
+        try{
+            Class<?> api=carApi(c);
+            api.getMethod("createCar",Context.class);
+            api.getMethod("getCarManager",String.class);
+            return "";
+        }catch(ClassNotFoundException e){return "车辆接口不可见 · ClassNotFoundException android.car.Car";}
+        catch(NoSuchMethodException e){return "车辆接口版本不兼容 · "+e.getMessage();}
+        catch(SecurityException|LinkageError e){return "车辆接口加载失败 · "+explain(e);}
+    }
+    static String carReport(Context c){
+        String library="未知";
+        try{
+            String[] names=c.getPackageManager().getSystemSharedLibraryNames();
+            if(names!=null)library=java.util.Arrays.asList(names).contains("android.car")?"已列出":"未列出";
+        }catch(RuntimeException ignored){}
+        String issue=carProblem(c);
+        return "android.car 共享库"+library+" · "+(issue.isEmpty()?"车辆类可加载，权限另验":issue);
+    }
     static String cameras(Context c){
         if(!camera(c))return "相机未授权";
         try{
             String[] list=c.getSystemService(CameraManager.class).getCameraIdList();
             boolean ok=false;for(String s:list)ok|=s.equals("8");
-            return (ok?"已列出 8 号":"未列出 8 号")+"    ID "+String.join("  ",list);
+            return (ok?"已列出 8 号，待验证取流":"未列出 8 号，取流未确认")+" · ID "+(list.length==0?"无":String.join("  ",list));
         }catch(Exception ex){return explain(ex);}
     }
     static boolean matches(Display d){

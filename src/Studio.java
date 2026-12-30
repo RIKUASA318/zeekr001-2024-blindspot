@@ -64,7 +64,7 @@ public final class Studio extends Panel {
         if(scale<=0||isFinishing())return;
         if(tab!=1)stopProbe();
         page.removeAllViews();
-        light=!night(this);
+        light=!night(this);barTheme(light);
         page.setBackgroundColor(color(BG));
         button(64,36,210,82,"‹ 返回",29,()->leave(-1));
         String[] names={"悬浮窗","设备检测","备份与更新","投影校准","方案与安全"};
@@ -135,13 +135,16 @@ public final class Studio extends Panel {
     private final TextView[] values=new TextView[3];
     private Lamp probe;
     private long probeUntil;
-    private String lastProbe="";
+    private String lastProbe="", cachedCarReport;
     private boolean reviewed;
     private void stopProbe(){
         if(probe!=null){probe.close();probe=null;}
     }
     private void selfCheck(){
         stopProbe();lastProbe="";reviewed=false;
+        if(!Hardware.carProblem(this).isEmpty()){
+            lastProbe=Hardware.carReport(this);redraw();message(lastProbe);return;
+        }
         if(DisplayService.running==null&&DisplayService.waiting<0){
             probeUntil=SystemClock.elapsedRealtime()+20000;
             probe=new Lamp(this,false,true);
@@ -154,6 +157,10 @@ public final class Studio extends Panel {
         DisplayService f=DisplayService.running;
         Playback p=f==null?null:f.engine;
         Lamp l=p==null?null:p.lamp;
+        if(i==0&&probe==null&&DisplayService.running==null){
+            if(cachedCarReport==null)cachedCarReport=Hardware.carReport(this);
+            return cachedCarReport;
+        }
         if(probe!=null&&i<2)return i==1?probe.status():probe.logic.reviewSteps()+"   剩余 "+Math.max(0,(probeUntil-SystemClock.elapsedRealtime()+999)/1000)+" 秒";
         if(i==0)return l==null?"未监听，请先在首页启动联动":p.signal()+"   "+l.logic.counts();
         if(i==1){Lamp g=l==null&&p!=null?p.guard:l;return g==null?"启动联动或测试后读取，未知时暂停":g.status();}
