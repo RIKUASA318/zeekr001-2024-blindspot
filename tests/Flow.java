@@ -13,8 +13,10 @@ public class Flow {
     static Main a;
     static void init(){a=new Main();a.onCreate(null);a.onResume();a.resize();
         assert !all().contains("高级面板")&&!all().contains("设备检测")&&!all().contains("左后测试");
-        assert all().contains("全屏后视")&&all().contains("打灯补盲");
-        tap("◐");assert all().contains("◐  日间");
+        assert !all().contains("全屏后视")&&all().contains("打灯补盲");
+        assert !all().contains("日间")&&!all().contains("跟随系统")&&!all().contains("夜间");
+        tap("左后影像");assert a.section==1&&a.testSide==1&&Video.current==0;tap("首页");
+        tap("右后影像");assert a.section==1&&a.testSide==2&&Video.current==0;tap("首页");
         assert Main.inFan(125,221,false)&&Main.inFan(125,221,true)&&!Main.inFan(1,1,false)&&!Main.inFan(249,319,true);
         TurnLogic check=new TurnLogic();
         for(int n=0;n<4;n++)check.sample(n%2,n/2,n*100,"");
@@ -67,9 +69,9 @@ public class Flow {
     static void light(int code,long ms){Car.code=code;Handler.advance(ms);}
     static void screenChecks(){
         int beforeHudReads=DisplayManager.reads;boolean prior=a.advanced;a.advanced=false;int pages=0;
-        for(int[] d:new int[][]{{2560,1600,0,0,0,144,1272},{2560,1272,144,0,144,0,1272},
-                {2560,1600,176,208,0,176,1216},{2560,1440,80,0,80,64,1272},
-                {1080,1600,0,0,0,144,1272},{2560,1440,64,144,0},{2560,1232,64,0,64},{2560,1080,0,0,0},
+        for(int[] d:new int[][]{{2560,1600,0,0,0,120,1320},{2560,1320,120,0,120,0,1320},
+                {2560,1600,176,208,0,176,1216},{2560,1440,80,0,80,40,1320},
+                {1080,1600,0,0,0,120,1320},{2560,1440,64,144,0},{2560,1232,64,0,64},{2560,1080,0,0,0},
                 {1920,1080,0,0,0},{1640,900,0,0,0},{1280,1100,0,0,0},{1080,1200,0,0,0},
                 {900,1280,48,90,0},{800,800,0,0,0},{1024,600,0,0,0},{720,1280,24,80,0}}){
             FrameLayout v=a.page;v.vw=d[0];v.vh=d[1];v.barTop=d[2];v.barBottom=d[3];v.originY=d[4];v.centerScreen=d.length>5;
@@ -93,8 +95,8 @@ public class Flow {
             }
         }
         a.advanced=prior;a.category=0;a.section=0;a.page.vw=1640;a.page.vh=900;a.page.barTop=a.page.barBottom=0;a.resize();
-        Box full=new Box(2560,1600);full.place(0,0);assert full.y>=144;
-        full.place(0,3000);assert full.y+full.height<=1416;
+        Box full=new Box(2560,1600);full.place(0,0);assert full.y>=120;
+        full.place(0,3000);assert full.y+full.height<=1440;
         Box b=new Box(2560,1440,100,120,250);b.place(0,3000);
         assert b.x>=100&&b.y>=120&&b.y+b.height<=1190;
         assert DisplayManager.reads>beforeHudReads; // HUD preview queries attached displays.
@@ -271,7 +273,7 @@ public class Flow {
         Presentation.reject=true;tap("测试画面：关");issue("D-W2");off();
         Presentation.reject=false;tap("测试画面：关");assert Presentation.count==1;
         int wc=WindowManager.calls;tap("中控悬浮");off();Handler.advance(8000);off();assert WindowManager.calls==wc;
-        android.content.Context.camera=false;Handler.advance(1100);
+        android.content.Context.camera=false;Handler.advance(1800);
         tap("获取相机权限");a.onRequestPermissionsResult(51,new String[0],new int[0]);issue("F-C1");off();
         AppOpsManager.op=3;android.content.Context.camera=true;Handler.advance(900);
         tap("开启打灯联动");off();issue("F-A1");assert a.trace.get("flow").contains("INTERNAL_SYSTEM_WINDOW");
@@ -496,7 +498,7 @@ public class Flow {
         RearActivity ra=RearActivity.active;
         assert ra.root.bgColor==Panel.BG&&ra.stageInsets[0]==0&&ra.stageInsets[2]==0&&ra.stageW==2560;
         ra.root.centerScreen=true;ra.layoutStage(2560,1600);
-        assert ra.stageInsets[1]==144&&ra.stageInsets[3]==184&&ra.stageH==1272;
+        assert ra.stageInsets[1]==120&&ra.stageInsets[3]==160&&ra.stageH==1320;
         ra.root.centerScreen=false;ra.layoutStage(2560,1440);
         FrameLayout.LayoutParams clp=(FrameLayout.LayoutParams)ra.closeBtn.layout;
         FrameLayout.LayoutParams rlp=(FrameLayout.LayoutParams)ra.rearTag.layout;

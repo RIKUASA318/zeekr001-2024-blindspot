@@ -401,8 +401,8 @@ final class Policy {
     // In-app RearActivity stage insets [left, top, right, bottom]:
     // Zeekr OS hides the launcher's left sidebar inside an Activity, so fill horizontally edge-to-edge (0 left/right) with a thin top/bottom seam.
     // OS 7.2.5 photo-based minimums, not firmware-reported dimensions.
-    static int centerTop(int h){return Math.round(h*.09f);}
-    static int centerBottom(int h){return Math.round(h*.115f);}
+    static int centerTop(int h){return Math.round(h*.075f);}
+    static int centerBottom(int h){return Math.round(h*.10f);}
     static int[] rearStageInsets(int pageW,int pageH){
         int ph=Math.max(400,pageH);
         int padY=Math.max(8,Math.round(ph*.010f));

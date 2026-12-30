@@ -157,7 +157,7 @@ public final class Main extends Panel {
     }
     int section;
     boolean advanced;
-    private TextView liveNote,action,secondary,mode;
+    private TextView liveNote,action,secondary,rightPreview,mode;
 
     private void navigate(int index){
         section=index;demoUntil=0;carView=0;
@@ -263,7 +263,7 @@ public final class Main extends Panel {
                 block(dot,682,w,12,i==carView?accent:surface,6,0);dot+=w+12;
             }
         }else if(section==1){
-            block(78,174,816,526,base,34,0);
+            block(78,174,816,526,base,24,0);
             label(128,206,700,65,"测试方向",32,ink,true);
             for(int i=1;i<=2;i++){
                 int side=i;
@@ -345,13 +345,14 @@ public final class Main extends Panel {
         if(stacked&&region!=SETTINGS_BODY){
             if(region==HEADER){
                 if(x>=954)fx=894-w;
-                fy=64;
+                fy=26;
             }else if(region==LEFT)fy+=74;
             else if(region==RIGHT){fx=78+(x-954)*816f/610;fw=w*816f/610;fy+=626;}
             else{
                 fx=78+(x-78)*816f/1485;fw=w*816f/1485;fy+=626;
             }
         }
+        if(region==NAV)fy+=14;
         float l=fx*sx,t=fy*sy,width=fw*sx,height=fh*sy;
         if(proportional){
             float zoom=Math.min(sx,sy);
@@ -450,42 +451,41 @@ public final class Main extends Panel {
             settingsPage(theme,names);
         }else{
             if(section==0){
-                key(338,40,224,"转向演示",()->{
+                key(338,14,224,"转向演示",()->{
                     if(busy()){info="请先停止显示，再演示转向";return;}
                     if(carView!=0){carView=0;redraw();}
                     demoUntil=SystemClock.elapsedRealtime()+4800;
                     refresh();
                 });
             }
-            TextView emergency=key(78,40,234,"紧急停止",this::emergency);
+            TextView emergency=key(78,14,234,"紧急停止",this::emergency);
             emergency.setBackground(shape(night?0xff37252d:0xfffcebee,24,0));
             emergency.setTextColor(night?RED:0xffac2436);
-            TextView themeButton=key(1252,40,312,"◐  "+names[theme]+(theme==0?(night?" · 夜":" · 日"):""),()->setThemeMode((theme+1)%3));
-            themeButton.setContentDescription("切换主题，当前"+names[theme]+(night?"，夜间":"，日间"));
             region=LEFT;illustration();
             region=RIGHT;
-            block(954,174,610,526,base,34,0);
+            block(954,174,610,526,base,24,0);
             if(section==0){
-                label(1000,214,520,84,"打灯补盲",49,ink,true);
-                mode=lines(1000,304,520,85,"",30,accent,2);
-                label(1000,393,530,52,"随转向灯显示，双闪时自动收起",25,soft,false);
+                label(1000,214,520,84,"打灯补盲",52,ink,true);
+                mode=lines(1000,304,520,85,"",32,accent,2);
+                label(1000,393,530,52,"左转看左后，右转看右后",28,soft,false);
                 action=key(995,472,528,"",this::toggle);
-                secondary=key(995,575,528,"全屏后视",this::openTeslaScreen);
+                secondary=key(995,575,256,"左后影像",()->pickArea(1));
+                rightPreview=key(1267,575,256,"右后影像",()->pickArea(2));
             }else{
-                String[] titles={"","环视影像","抬头显示","设备与权限"};
+                String[] titles={"","左右补盲","抬头显示","设备与权限"};
                 String[] hints={"","驻车测试 60 秒，可在调节页续时一次。","蓝框为投影，琥珀色为手动避让区。","车机升级后，请重新检查权限和画面。"};
                 label(998,202,530,77,titles[section],43,ink,true);
                 label(998,283,532,48,hints[section],24,soft,false);
                 mode=label(998,337,530,54,"",25,soft,true);
                 action=key(995,406,528,"",section==1?this::toggleTestDisplay:section==2?this::toggleHud:this::askCamera);
-                secondary=key(995,502,528,section==1?"全屏后视":section==2?"选择 HUD 屏幕":"悬浮窗权限",
+                secondary=key(995,502,528,section==1?"全屏后视 · 三路":section==2?"选择 HUD 屏幕":"悬浮窗权限",
                     section==1?this::openTeslaScreen:section==2?()->pickHud(false):this::overlaySettings);
                 key(995,598,528,section==1?"画面调节":section==2?"投影校准":"诊断（停止显示）",
                     section==1?this::calibration:section==2?()->studio(3):this::openReport);
             }
         }
         region=NOTE;
-        liveNote=label(80,707,1480,65,"",23,soft,false);
+        liveNote=label(80,707,1480,65,"",25,soft,false);
         String[] tabs={"首页","影像","HUD","设置"};
         region=NAV;
         block(78,775,1485,100,base,32,0);
@@ -562,6 +562,7 @@ public final class Main extends Panel {
             }
             enable(action,!waiting());
             enable(secondary,!waiting());
+            if(section==0)enable(rightPreview,!waiting());
         }else if(category==1){
             text(cameraState,camera?"已授权":"获取相机权限");
             text(overlayState,overlay.allowed?"已授权 · 管理":"悬浮窗权限");
@@ -578,7 +579,7 @@ public final class Main extends Panel {
             note="系统已变化，自动启动已关闭。请先在首页驻车复核，再到设备检测记录版本。";
         if(section==0&&!active&&failure.isEmpty()&&
             !review&&info.isEmpty())
-            note="点击扇形选侧   ·   点击车身切换视角";
+            note="点选扇区查看对应侧   ·   轻触车身切换视角";
         if(svc!=null&&svc.engine!=null&&svc.engine.repeated())note="画面采样持续重复，可能是静止场景。请核对实时性，异常时紧急停止。";
         if(section==3&&category==0&&!active&&!review&&failure.isEmpty()&&info.isEmpty())
             note="重复画面仅在本地比对，不保存图像。静止场景也可能触发提醒。";
