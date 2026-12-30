@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>001补盲 · 3.2.1 演示</title>
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>001补盲 · 3.3.0 演示</title>
 <style>
 *{box-sizing:border-box}body{margin:0;--bg:#f2f5f5;--card:white;--fg:#19262b;--muted:#54626a;--fill:#e6eef8;--accent:#1463cf;background:var(--bg);color:var(--fg);font:26px 'Noto Sans CJK SC',sans-serif}
 body.dark{--bg:#0e121a;--card:#1c252a;--fg:#f4f6fc;--muted:#acbdd2;--fill:#293439;--accent:#2468c6}
@@ -105,9 +105,25 @@ footer svg{position:absolute;left:95px;top:24px;width:36px;height:36px;color:#52
 .car:not(.alt) .area.right{clip-path:path("M1 5L246 195A310 310 0 0 1 1 315Z")}
 .car.alt.side #car{filter:brightness(.94) drop-shadow(0 12px 9px #14294225)}
 .car.alt.front #car{filter:brightness(1.14) drop-shadow(0 12px 9px #14294225)}
+
+main{position:relative;padding:0}
+header,footer,#note{position:absolute;left:var(--edge);right:var(--edge)}
+header{top:var(--head)}
+article{display:contents}
+article aside{position:absolute;width:816px;left:var(--cx);top:var(--cy);transform:translate(-50%,-50%)}
+article section{position:absolute;right:var(--edge);top:var(--top);width:var(--panel);height:var(--ph);display:flex;flex-direction:column}
+article section button{flex:1;min-height:66px}
+#note{top:var(--note);line-height:68px}
+footer{top:var(--foot)}
+footer button{flex:1}
+footer svg{left:calc(50% - 84px)}
+.stack header:has(nav){display:grid;grid-template-columns:repeat(3,1fr);top:12px}
+.stack nav{grid-column:1/-1;width:100%}
+.stack header:has(nav) button{width:100%!important;flex:1}
+main:has(#tools:not([hidden]))>:is(article,header,footer,#note){display:none}
 </style>
 <main><header></header>
-<article></article><div id="note">界面演示　 /　 相机待授权　 /　 悬浮窗待授权</div><footer></footer><div id="tools" hidden></div><dialog id="more"><form method="dialog"><button onclick="tools(4)">方案与安全</button><button onclick="tools(2)">备份与更新</button><button>取消</button></form></dialog></main>
+<article></article><div id="note">界面演示　 /　 相机待授权　 /　 悬浮窗待授权</div><footer></footer><div id="tools" hidden></div><dialog id="more"><form method="dialog"><button onclick="alert('浏览器演示窗口 '+innerWidth+' × '+innerHeight+' CSS px')">屏幕适配诊断</button><button onclick="tools(4)">方案与安全</button><button onclick="tools(2)">备份与更新</button><button>取消</button></form></dialog></main>
 <script>
 const pages=[
 ['打灯补盲','随转向灯显示，双闪时自动收起','●  待授权 · 请检查设置','开启打灯联动','全屏后视'],
@@ -129,7 +145,7 @@ const left=[
 `<aside class="car ${view===1?'alt side':view===2?'alt front':''}"><button class="area left" onclick="pick(0)">左后区域</button><button class="area right" onclick="pick(1)">右后区域</button><img id="car" role="button" tabindex="0" alt="切换车辆视角" onkeydown="if(event.key==='Enter')flip()" onclick="flip()" src="${cars[view]}"><div class="dots">${cars.map((_,i)=>'<i class="'+(i===view?'current':'')+'"></i>').join('')}</div></aside>`,
 '<aside><h2>测试方向</h2><div class="pair">'+['选左后','选右后'].map((s,j)=>'<button class="'+(j===side?'on':'')+'" onclick="pick('+j+')">'+s+'</button>').join('')+'</div><button style="width:48%" onclick="tools(0)">悬浮窗设置</button> <button style="width:48%" onclick="gestures()">手势指南</button></aside>',
 '<aside class="hud">示例　 /　 1024 × 576<div class="screen"><div></div></div><button onclick="project(1)">预览左侧</button><button onclick="project(0)">预览右侧</button></aside>',
-'<aside><h2>权限检查</h2>'+['相机','中控悬浮窗','应用版本'].map((s,j)=>'<div class="row"><b>'+s+'</b><span>'+(j===2?'v3.2.1':'待授权')+'</span></div>').join('')+'</aside>']
+'<aside><h2>权限检查</h2>'+['相机','中控悬浮窗','应用版本'].map((s,j)=>'<div class="row"><b>'+s+'</b><span>'+(j===2?'v3.3.0':'待授权')+'</span></div>').join('')+'</aside>']
 document.querySelector('article').innerHTML=left[i]+(i===0?'<section class="home"><h1>'+title+'</h1><p class="state">'+state+'</p><p>'+hint+'</p>':'<section><h1>'+title+'</h1><p>'+hint+'</p><p>'+(state||'当前选择　 /　 '+(side?'右后':'左后'))+'</p>')+actions.map(s=>'<button>'+s+'</button>').join('')+'</section>'
 if(i===2)project(hudSide===0)
 const icons=['M3 10L12 3L21 10V20H15V14H9V20H3Z', 'M3 5H21V19H3ZM16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12', 'M2 16L4 5H20L22 16ZM7 20H17M8 12L12 9L16 12', 'M3 7H7M13 7H21M3 17H11M17 17H21M13 7A3 3 0 1 1 7 7A3 3 0 1 1 13 7M17 17A3 3 0 1 1 11 17A3 3 0 1 1 17 17']
@@ -271,6 +287,23 @@ function theme(i){
 }
 media.onchange=()=>theme(mode)
 theme(0)
-onresize=()=>document.querySelector('main').style.zoom=innerWidth/1640
+const mainView=document.querySelector('main')
+function fitLayout(){
+ const advanced=!document.querySelector('#tools').hidden
+ const stack=!advanced && innerWidth/innerHeight<1.12
+ const [dw,dh]=stack?[972,1540]:[1640,900]
+ const z=Math.min(innerWidth/dw,innerHeight/dh)||1
+ const x=advanced?1:Math.min(innerWidth/z/dw,stack?1.68:1.4)
+ const y=advanced?1:Math.min(innerHeight/z/dh,1.58)
+ mainView.classList.toggle('stack',stack)
+ Object.assign(mainView.style,{zoom:z,width:dw*x+'px',height:dh*y+'px',
+ margin:Math.max(0,(innerHeight/z-dh*y)/2)+'px auto'})
+ const shift=stack?626:0
+ const dims={edge:78*x,head:(stack?64:40)*y,cx:486*x,cy:(stack?511:437)*y,
+ top:(174+shift)*y,panel:(stack?816:610)*x,ph:526*y,note:(703+shift)*y,foot:(775+shift)*y}
+ for(const [k,v] of Object.entries(dims))mainView.style.setProperty('--'+k,v+'px')
+}
+new MutationObserver(fitLayout).observe(document.querySelector('#tools'),{attributes:true,attributeFilter:['hidden']})
+onresize=fitLayout
 onresize();show(0)
 </script></html>

@@ -215,7 +215,16 @@ final class Hardware {
     static int userBoxWidth(Context c,int fallback){return prefs(c).getInt("ud_bw",fallback);}
     static Policy.Box userBox(Context c,boolean keepLock){
         Point p=new Point();c.getSystemService(WindowManager.class).getDefaultDisplay().getSize(p);
-        Policy.Box b=new Policy.Box(p.x,p.y);SharedPreferences a=prefs(c);
+        int side=0,top=0,bottom=0;
+        if(android.os.Build.VERSION.SDK_INT>=30)try{
+            WindowMetrics m=c.getSystemService(WindowManager.class).getCurrentWindowMetrics();
+            android.graphics.Insets bars=m.getWindowInsets().getInsetsIgnoringVisibility(
+                WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+            // Overlay layout coordinates can already be inset by WindowManager.
+            if(m.getBounds().width()==p.x)side=Math.max(bars.left,bars.right);
+            if(m.getBounds().height()==p.y){top=bars.top;bottom=bars.bottom;}
+        }catch(RuntimeException ignored){ /* OEMs may not supply overlay metrics. */ }
+        Policy.Box b=new Policy.Box(p.x,p.y,side,top,bottom);SharedPreferences a=prefs(c);
         float wF=a.getFloat("ud_size",-1f);
         if(!a.getBoolean("ud_saved",false)||wF<=0f){b.locked=keepLock;return b;}
         b.restoreState(wF,a.getFloat("ud_hsize",-1f),a.getFloat("ud_x",b.left()),a.getFloat("ud_y",b.up()),
@@ -261,9 +270,28 @@ final class Hardware {
             return list.isEmpty()?"未发现显示屏":String.join("    ",list);
         }catch(RuntimeException ex){return explain(ex);}
     }
+    // The decor may already exclude bars. Intersect in screen coordinates only once.
+    static android.graphics.Rect visibleContent(View view,int w,int h){
+        android.graphics.Rect r=new android.graphics.Rect();
+        int[] origin=new int[2];
+        view.getLocationOnScreen(origin);
+        view.getWindowVisibleDisplayFrame(r);
+        r.offset(-origin[0],-origin[1]);
+        if(!r.intersect(0,0,w,h))r.set(0,0,w,h);
+        return r;
+    }
     static Policy.Box box(Context c){
         Point p=new Point();c.getSystemService(WindowManager.class).getDefaultDisplay().getSize(p);
-        Policy.Box b=new Policy.Box(p.x,p.y);SharedPreferences a=prefs(c);
+        int side=0,top=0,bottom=0;
+        if(android.os.Build.VERSION.SDK_INT>=30)try{
+            WindowMetrics m=c.getSystemService(WindowManager.class).getCurrentWindowMetrics();
+            android.graphics.Insets bars=m.getWindowInsets().getInsetsIgnoringVisibility(
+                WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+            // Overlay layout coordinates can already be inset by WindowManager.
+            if(m.getBounds().width()==p.x)side=Math.max(bars.left,bars.right);
+            if(m.getBounds().height()==p.y){top=bars.top;bottom=bars.bottom;}
+        }catch(RuntimeException ignored){ /* OEMs may not supply overlay metrics. */ }
+        Policy.Box b=new Policy.Box(p.x,p.y,side,top,bottom);SharedPreferences a=prefs(c);
         float wF=a.getFloat("size",-1f);
         if(wF<=0f){b.locked=a.getBoolean("lock",true);return b;}
         b.restoreState(wF,a.getFloat("hsize",-1f),a.getFloat("x",b.left()),a.getFloat("y",b.up()),

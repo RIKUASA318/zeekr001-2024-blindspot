@@ -49,20 +49,42 @@ abstract class Panel extends Activity {
     final Handler ui=new Handler(Looper.getMainLooper());
     FrameLayout page;
     float scale;
-    int dx,dy;
+    int dx,dy,safeLeft,safeTop,usableW,usableH;
+    boolean stacked;
+    private final Runnable updateBounds=this::resize;
+    private void queueResize(){
+        page.removeCallbacks(updateBounds);
+        page.post(updateBounds);
+    }
+    String dimensions(){
+        return "应用窗口  "+page.getWidth()+" × "+page.getHeight()+" px\n可用区域  "+usableW+" × "+usableH+
+            " px\n窗口内避让（左 / 上 / 右 / 下）  "+safeLeft+" / "+safeTop+" / "+
+            (page.getWidth()-safeLeft-usableW)+" / "+(page.getHeight()-safeTop-usableH)+
+            " px\n首页布局  "+(stacked?"上下分区":usableW>2f*usableH?"宽屏双栏":"双栏")+
+            "\n仅计入与应用重叠的系统可见边界。未上报的原厂浮层需驻车核对。";
+    }
     abstract void redraw();
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
         getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
         page=new FrameLayout(this);page.setBackgroundColor(BG);setContentView(page);
         page.addOnLayoutChangeListener((v,l,t,r,b,a,c,d,e)->{
-            if(r-l>0&&b-t>0&&(r-l!=d-a||b-t!=e-c))page.post(this::resize);
+            if(r-l>0&&b-t>0&&(r-l!=d-a||b-t!=e-c))queueResize();
+        });
+        page.setOnApplyWindowInsetsListener((v,insets)->{
+            queueResize();
+            return v.onApplyWindowInsets(insets);
         });
     }
     void resize(){
         if(isFinishing()||isDestroyed()||page.getWidth()<=0||page.getHeight()<=0)return;
-        scale=Math.min(page.getWidth()/1640f,page.getHeight()/900f);
-        dx=(page.getWidth()-px(1640))/2;dy=(page.getHeight()-px(900))/2;redraw();
+        Rect area=Hardware.visibleContent(page,page.getWidth(),page.getHeight());
+        if(usableW==area.width()&&usableH==area.height()&&safeLeft==area.left&&safeTop==area.top)return;
+        safeLeft=area.left;safeTop=area.top;usableW=area.width();usableH=area.height();
+        stacked=usableW<1.12f*usableH;
+        scale=Math.min(usableW/1640f,usableH/900f);
+        dx=safeLeft+(usableW-px(1640))/2;dy=safeTop+(usableH-px(900))/2;
+        redraw();
     }
     int px(float n){return Math.round(scale*n);}
     void place(View v,int x,int y,int w,int h){

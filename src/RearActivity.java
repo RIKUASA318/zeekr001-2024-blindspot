@@ -130,8 +130,13 @@ public final class RearActivity extends Activity {
     void layoutStage(int w,int h){
         if(closing||stage==null||w<=0||h<=0)return;
         stageInsets=Policy.rearStageInsets(w,h);
-        stageW=Math.max(320,w-stageInsets[0]-stageInsets[2]);
-        stageH=Math.max(240,h-stageInsets[1]-stageInsets[3]);
+        Rect visible=Hardware.visibleContent(root,w,h);
+        stageInsets[0]=Math.max(stageInsets[0],visible.left);
+        stageInsets[1]=Math.max(stageInsets[1],visible.top);
+        stageInsets[2]=Math.max(stageInsets[2],w-visible.right);
+        stageInsets[3]=Math.max(stageInsets[3],h-visible.bottom);
+        stageW=Math.max(1,w-stageInsets[0]-stageInsets[2]);
+        stageH=Math.max(1,h-stageInsets[1]-stageInsets[3]);
         FrameLayout.LayoutParams slp=(FrameLayout.LayoutParams)stage.getLayoutParams();
         slp.width=stageW;slp.height=stageH;slp.gravity=Gravity.LEFT|Gravity.TOP;
         slp.setMargins(stageInsets[0],stageInsets[1],stageInsets[2],stageInsets[3]);

@@ -125,6 +125,17 @@ stub("android.view.Display",'''int id;public Display(int i){id=i;}public int get
  public Mode getMode(){return new Mode();} public String getName(){return id==2?"HUD":"test";}
  public class Mode{public int getPhysicalWidth(){return id==2?1024:2560;}public int getPhysicalHeight(){return id==4?536:id==2?576:1440;}}''')
 stub("android.view.Gravity","public static int LEFT=1,RIGHT=2,TOP=4,BOTTOM=8,CENTER_HORIZONTAL=16,CENTER_VERTICAL=32,CENTER=48;")
+stub("android.graphics.Rect", """public int left,top,right,bottom;
+ public void set(int l,int t,int r,int b){left=l;top=t;right=r;bottom=b;}
+ public int width(){return right-left;}public int height(){return bottom-top;}
+ public void offset(int x,int y){set(left+x,top+y,right+x,bottom+y);}
+ public boolean intersect(int l,int t,int r,int b){
+    if(left>=r||right<=l||top>=b||bottom<=t)return false;
+    set(Math.max(l,left),Math.max(t,top),Math.min(r,right),Math.min(b,bottom));return true;
+ }""")
+stub("android.graphics.Insets","public int left,top,right,bottom;")
+stub("android.view.WindowInsets","public static class Type{public static int systemBars(){return 1;}public static int displayCutout(){return 2;}} public android.graphics.Insets getInsetsIgnoringVisibility(int mask){return new android.graphics.Insets();}")
+stub("android.view.WindowMetrics","public android.graphics.Rect getBounds(){return new android.graphics.Rect();} public WindowInsets getWindowInsets(){return new WindowInsets();}")
 stub("android.graphics.Point","public int x,y;")
 stub("android.graphics.Outline","public void setRoundRect(int l,int t,int r,int b,float rad){}")
 stub("android.graphics.SurfaceTexture","public SurfaceTexture(int id){}")
@@ -151,9 +162,15 @@ stub("android.view.View",'''public static int VISIBLE=0,INVISIBLE=4,GONE=8;publi
  public void setBackground(Object g){}public void setBackgroundColor(int col){bgColor=col;}public void setFocusable(boolean b){}
  public void setOutlineProvider(Object p){}public void setClipToOutline(boolean b){clipOutline=b;}public void invalidateOutline(){}
  public void setVisibility(int n){visibility=n;}public void setEnabled(boolean b){enabled=b;} public void setAlpha(float a){alpha=a;}
- public int getWidth(){return 1640;}public int getHeight(){return 900;}
+ public int vw=1640,vh=900,originY,barTop,barBottom;
+ public int getWidth(){return vw;}public int getHeight(){return vh;}
+ public void getWindowVisibleDisplayFrame(android.graphics.Rect r){if(barTop+barBottom>0)r.set(0,barTop,vw,vh+originY-barBottom);}
+ public interface InsetsListener{WindowInsets apply(View v,WindowInsets i);}
+ public void setOnApplyWindowInsetsListener(InsetsListener listener){}
+ public WindowInsets onApplyWindowInsets(WindowInsets i){return i;}
+ public void removeCallbacks(Runnable r){}
  public boolean isShown(){return visible&&visibility==0;}public boolean isAttachedToWindow(){return true;}
- public int getWindowVisibility(){return visible?0:4;} public void getLocationOnScreen(int[] xy){}
+ public int getWindowVisibility(){return visible?0:4;} public void getLocationOnScreen(int[] xy){xy[1]=originY;}
  public void setPadding(int a,int b,int c,int d){}public String description; public void setContentDescription(String s){description=s;}
  public View animate(){return this;}public View alpha(float f){return this;}public View setDuration(long n){return this;}public void start(){}
  public void post(Runnable r){r.run();}
@@ -206,7 +223,7 @@ stub("android.widget.SeekBar",'''public SeekBar(android.content.Context c){super
 '''," extends android.view.View")
 stub("android.widget.Toast","public static int LENGTH_SHORT=0,LENGTH_LONG=1;public static Toast makeText(Object o,String s,int k){return new Toast();}public void show(){}")
 stub("android.view.WindowManager",'''public static int calls,overlay,hudOverlay,lastHudType;public static boolean reject;
- public static java.util.Set<Integer> rejectHudTypes=new java.util.HashSet<>();
+ public WindowMetrics getCurrentWindowMetrics(){return new WindowMetrics();} public static java.util.Set<Integer> rejectHudTypes=new java.util.HashSet<>();
  final int displayId;
  public WindowManager(){this(0);} public WindowManager(int id){displayId=id;}
  public Display getDefaultDisplay(){return new Display(displayId);}

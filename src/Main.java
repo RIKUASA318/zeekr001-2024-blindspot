@@ -329,7 +329,66 @@ public final class Main extends Panel {
         if(DisplayService.running!=null)DisplayService.running.refreshTheme();
         redraw();
     }
+    @Override android.widget.TextView label(int x,int y,int w,int h,String str,int size,int color,boolean bold){
+        boolean fixed=region==0 || (region==LEFT && (section==0 || section==2));
+        float boost=fixed?1f:Math.min(1.1f,sx/scale);
+        return super.label(x,y,w,h,str,Math.round(size*boost),color,bold);
+    }
+    // Each region has its own bounds. Keep the vehicle and HUD rulers isotropic.
+    private static final int HEADER=1,LEFT=2,RIGHT=3,NOTE=4,NAV=5;
+    private int region;
+    private float sx,sy,contentX,contentY;
     private void dashboard(){
+        float original=scale;
+        int dw=stacked?972:1640,dh=stacked?1540:900;
+        float uniform=Math.min(usableW/(float)dw,usableH/(float)dh);
+        sx=Math.min(usableW/(float)dw,uniform*(stacked?1.68f:1.4f));
+        sy=Math.min(usableH/(float)dh,uniform*1.58f);
+        contentX=safeLeft+(usableW-dw*sx)/2;
+        contentY=safeTop+(usableH-dh*sy)/2;
+        scale=uniform;
+        region=HEADER;
+        try{drawDashboard();}finally{region=0;scale=original;}
+    }
+    @Override void place(View v,int x,int y,int w,int h){
+        if(region==0){super.place(v,x,y,w,h);return;}
+        float fx=x,fy=y,fw=w,fh=h;
+        boolean proportional=region==LEFT&&(section==0||section==2);
+        if(stacked){
+            if(region==HEADER){
+                if(section==3){
+                    boolean themes=x>=954;
+                    float factor=816f/(themes?610:782);
+                    fx=78+(x-(themes?954:78))*factor;fw=w*factor;fy=themes?108:14;
+                }else{
+                    if(x>=954)fx=894-w;
+                    fy=64;
+                }
+            }else if(region==LEFT)fy+=74;
+            else if(region==RIGHT){fx=78+(x-954)*816f/610;fw=w*816f/610;fy+=626;}
+            else{
+                fx=78+(x-78)*816f/1485;fw=w*816f/1485;fy+=626;
+            }
+        }
+        float l=fx*sx,t=fy*sy,width=fw*sx,height=fh*sy;
+        if(proportional){
+            float zoom=Math.min(sx,sy);
+            l=486*sx+(x-486)*zoom;
+            t=(stacked?511:437)*sy+(y-437)*zoom;
+            width=w*zoom;height=h*zoom;
+        }
+        if(region==NAV&&v instanceof ImageView){
+            int index=(x-181)/369;
+            float center=267+369*index;
+            l=(stacked?78+(center-78)*816f/1485:center)*sx-86*scale;
+            t=(fy+18)*sy-18*scale;
+            width=height=36*scale;
+        }
+        FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(Math.max(1,Math.round(width)),Math.max(1,Math.round(height)));
+        lp.leftMargin=Math.round(contentX+l);lp.topMargin=Math.round(contentY+t);
+        page.addView(v,lp);
+    }
+    private void drawDashboard(){
         int theme=clamp(store.getInt("theme_mode",0),0,2);
         boolean night=useNight(theme,getResources().getConfiguration().uiMode);
         ink=night?WHITE:0xff19262b;
@@ -343,7 +402,12 @@ public final class Main extends Panel {
             key(78,40,238,"设备检测",()->studio(1));
             key(330,40,264,"高级面板",this::calibration);
             key(608,40,252,"更多设置",()->dialogBuilder().setTitle("更多设置")
-                .setItems(new String[]{"方案与安全","备份与更新"},(dialog,index)->studio(index==0?4:2))
+                .setItems(new String[]{"方案与安全","备份与更新","屏幕适配诊断"},(dialog,index)->{
+                    if(index==2)dialogBuilder().setTitle("屏幕适配诊断").setMessage(dimensions()+
+                        "\n字号和车图缩放  "+Math.round(Math.min(usableW/(stacked?972f:1640f),usableH/(stacked?1540f:900f))*100)+"%"+
+                        "\n"+Hardware.screens(this)).setPositiveButton("关闭",null).show();
+                    else studio(index==0?4:2);
+                })
                 .setNegativeButton("取消",null).show());
             for(int i=0;i<names.length;i++){
                 int choice=i;
@@ -364,7 +428,8 @@ public final class Main extends Panel {
             TextView themeButton=key(1252,40,312,"◐  "+names[theme]+(theme==0?(night?" · 夜":" · 日"):""),()->setThemeMode((theme+1)%3));
             themeButton.setContentDescription("切换主题，当前"+names[theme]+(night?"，夜间":"，日间"));
         }
-        illustration();
+        region=LEFT;illustration();
+        region=RIGHT;
         block(954,174,610,526,base,34,0);
         if(section==0){
             label(1000,214,520,84,"打灯补盲",49,ink,true);
@@ -384,8 +449,10 @@ public final class Main extends Panel {
             key(995,598,528,section==1?"画面调节":section==2?"投影校准":"诊断（停止显示）",
                 section==1?this::calibration:section==2?()->studio(3):this::openReport);
         }
+        region=NOTE;
         liveNote=label(80,707,1480,65,"",23,soft,false);
         String[] tabs={"首页","影像","HUD","设置"};
+        region=NAV;
         block(78,775,1485,100,base,32,0);
         for(int i=0;i<4;i++){
             int index=i;

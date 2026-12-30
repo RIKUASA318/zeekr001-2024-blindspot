@@ -59,8 +59,36 @@ public class Flow {
     static void quiet(){assert WindowManager.overlay==0&&WindowManager.hudOverlay==0&&Presentation.count==0&&Video.current==0;}
     static void off(){quiet();assert running==null;}
     static void light(int code,long ms){Car.code=code;Handler.advance(ms);}
+    static void screenChecks(){
+        int pages=0;
+        for(int[] d:new int[][]{{2560,1440,64,144,0},{2560,1232,64,0,64},{2560,1080,0,0,0},
+                {1920,1080,0,0,0},{1640,900,0,0,0},{1280,1100,0,0,0},{1080,1200,0,0,0},
+                {900,1280,48,90,0},{800,800,0,0,0},{1024,600,0,0,0},{720,1280,24,80,0}}){
+            FrameLayout v=a.page;v.vw=d[0];v.vh=d[1];v.barTop=d[2];v.barBottom=d[3];v.originY=d[4];
+            a.resize();
+            assert a.safeTop==d[2]-d[4]&&a.usableH==d[1]-d[2]-d[3]+d[4];
+            for(int i=0;i<4;i++){
+                a.section=i;a.redraw();pages++;
+                java.util.List<FrameLayout.LayoutParams> buttons=new java.util.ArrayList<>();
+                for(View child:v.children){
+                    FrameLayout.LayoutParams lp=(FrameLayout.LayoutParams)child.layout;
+                    int x=lp.leftMargin,y=lp.topMargin,r=x+lp.width,b=y+lp.height;
+                    assert x>=0&&r<=v.vw&&y>=a.safeTop&&b<=a.safeTop+a.usableH : v.vw+"x"+v.vh+" "+i+" "+x+","+y+" "+r+","+b;
+                    if(child instanceof TextView t&&t.click!=null){
+                        for(FrameLayout.LayoutParams q:buttons)
+                            assert r<=q.leftMargin||x>=q.leftMargin+q.width||b<=q.topMargin||y>=q.topMargin+q.height : "overlap "+t.text+" "+v.vw;
+                        buttons.add(lp);
+                    }
+                }
+            }
+        }
+        a.section=0;a.page.vw=1640;a.page.vh=900;a.page.barTop=a.page.barBottom=0;a.resize();
+        Box b=new Box(2560,1440,100,120,250);b.place(0,3000);
+        assert b.x>=100&&b.y>=120&&b.y+b.height<=1190;
+        System.out.println("PASS "+pages+" dashboard layouts: bounds, text buttons, insets, overlay");
+    }
     public static void main(String[] args){
-        init();assert a.target==FLOAT;
+        init();assert a.target==FLOAT;screenChecks();
         android.content.SharedPreferences pref=Hardware.prefs(a);
         pref.edit().putBoolean("launch_link",true).putBoolean("session_open",true).apply();
         assert DisplayService.recover(a) && !pref.getBoolean("launch_link",true) && !DisplayService.recover(a);

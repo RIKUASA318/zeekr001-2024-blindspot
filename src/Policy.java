@@ -214,9 +214,12 @@ final class Policy {
         int x,y,width,height,tier=1,sideMode=1;
         float tileAspect=1.1f,cropL=0f,cropT=0f,cropR=1f,cropB=1f;
         boolean locked,adaptive=true;
-        Box(int w,int h){
+        Box(int w,int h){this(w,h,0,0,0);}
+        Box(int w,int h,int insetSide,int insetTop,int insetBottom){
             sw=Math.max(1,w);sh=Math.max(1,h);
-            margin=Math.round(sw*.012f);top=Math.round(sh*.045f);limit=sh-Math.round(sh*.114f);
+            margin=Math.max(Math.round(sw*.012f),clamp(insetSide,0,sw/3));
+            top=Math.max(Math.round(sh*.045f),clamp(insetTop,0,sh/3));
+            limit=sh-Math.max(Math.round(sh*.114f),clamp(insetBottom,0,sh/3));
             availW=Math.max(1,sw-margin*2);availH=Math.max(1,limit-top);
             minW=Math.min(availW,Math.max(160,Math.round(sw*.11f)));
             minH=Math.min(availH,Math.max(110,Math.round(sh*.11f)));
