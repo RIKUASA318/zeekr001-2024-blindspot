@@ -4,9 +4,9 @@
 
 适用于 2024 款极氪 001 的非官方 Android 驻车研究应用。支持转向灯联动、左右侧影像、悬浮窗和 HUD 校准。本地运行，不写入车控属性。
 
-**v3.6.0 预发行版**　[下载 APK](https://github.com/RIKUASA318/zeekr001-2024-blindspot/raw/71cfff2b6cda60e66b72d4c4a1926b1dda694a9a/zeekr001-2024-blindspot-3.6.0.apk) · [离线演示](https://github.com/RIKUASA318/zeekr001-2024-blindspot/raw/71cfff2b6cda60e66b72d4c4a1926b1dda694a9a/001-preview-3.6.0.html) · [发布说明与校验](https://github.com/RIKUASA318/zeekr001-2024-blindspot/releases/tag/v3.6.0)
+**v3.6.1 预发行版**　[下载 APK](https://github.com/RIKUASA318/zeekr001-2024-blindspot/raw/06016203624eec6888507f0a2bcc13e5841aca69/zeekr001-2024-blindspot-3.6.1.apk) · [离线演示](https://github.com/RIKUASA318/zeekr001-2024-blindspot/raw/06016203624eec6888507f0a2bcc13e5841aca69/001-preview-3.6.1.html) · [发布说明与校验](https://github.com/RIKUASA318/zeekr001-2024-blindspot/releases/tag/v3.6.1)
 
-> 尚未通过实车验收。仅限安全驻车测试，请勿在行驶中使用或依赖它判断盲区。使用原厂环视前，请先点「紧急停止」。
+> 部分车机无法加载车辆接口，打灯联动和 8 号相机仍待实车验证。仅限安全驻车测试，请勿在行驶中使用或依赖它判断盲区。使用原厂环视前，请先点「紧急停止」。
 
 ![转向演示，橙色扇区仅表示方向](docs/signal.png)
 
